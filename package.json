@@ -11,7 +11,7 @@
     "dev:server": "node --env-file-if-exists=.env --watch server/index.js",
     "build": "vite build",
     "start": "NODE_ENV=production node server/index.js",
-    "import:firestore": "node scripts/import-data.js",
+    "import:data": "node scripts/import-data.js",
     "test": "node --test server/*.test.js",
     "lint": "eslint .",
     "preview": "vite preview"
@@ -20,13 +20,12 @@
     "@tailwindcss/postcss": "^4.2.1",
     "@tailwindcss/vite": "^4.2.1",
     "express": "^4.21.2",
-    "firebase": "^12.10.0",
     "lucide-react": "^0.577.0",
     "pg": "^8.13.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "recharts": "^3.8.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
