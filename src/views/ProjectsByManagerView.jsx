@@ -128,7 +128,7 @@ const ProjectsByManagerView = ({ data }) => {
                 </div>
               </button>
               {open && (
-                <div>
+                <div style={{ overflowX: 'auto' }}>
                   <ProjectHeader valueLabel="Value" padding="7px 20px" background="#FAFAF8" />
                   {g.projects.map(p => <ProjectRow key={p.id} p={p} today={today} nested />)}
                 </div>

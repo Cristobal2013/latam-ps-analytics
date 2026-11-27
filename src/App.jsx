@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Activity, BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
+  BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
 } from 'lucide-react';
 import { api } from './lib/api';
 import { FilterControl } from './components/common';
@@ -134,17 +134,7 @@ const App = () => {
     <div className="flex h-screen overflow-hidden" style={{ background: 'var(--bg-app)', fontFamily: 'Outfit, sans-serif' }}>
 
       <aside className="flex flex-col shrink-0 overflow-y-auto" style={{ width: 220, background: 'var(--bg-sidebar)' }}>
-        <div style={{ padding: '28px 20px 20px' }}>
-          <div className="flex items-center gap-2.5">
-            <div style={{ width: 28, height: 28, background: 'var(--accent)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Activity size={15} color="#000" strokeWidth={2.5} />
-            </div>
-            <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em', color: '#fff' }}>PS Analytics</span>
-          </div>
-          <div style={{ marginTop: 16, height: '1px', background: 'var(--border-dark)' }} />
-        </div>
-
-        <div style={{ padding: '0 12px 16px' }}>
+        <div style={{ padding: '28px 12px 16px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {MODES.map(m => (
               <button key={m.key} onClick={() => setMode(m.key)} style={{
@@ -170,7 +160,7 @@ const App = () => {
         <header style={{
           background: 'rgba(245,244,240,0.85)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)',
           padding: '14px 32px', position: 'sticky', top: 0, zIndex: 30,
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12,
         }}>
           {mode === 'utilization' && (
             <>

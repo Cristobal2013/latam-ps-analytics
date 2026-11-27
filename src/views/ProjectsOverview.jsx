@@ -113,7 +113,7 @@ const ProjectsOverview = ({ data }) => {
 
   return (
     <div className="animate-in">
-      <div className="card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 14, marginBottom: 28 }}>
+      <div className="card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 14, marginBottom: 28 }}>
         {kpiCards.map(k => (
           <button key={k.key} onClick={k.onClick} className="stat-card" style={{
             background: k.active ? `${k.color}10` : 'var(--bg-card)', borderRadius: 16, padding: '18px 20px',
@@ -135,7 +135,7 @@ const ProjectsOverview = ({ data }) => {
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginBottom: 12 }}>
         {[
           { icon: <Target size={12} style={{ color: '#A78BFA' }} />,   label: 'Booking Value',  value: usd(bookingValue) },
           { icon: <Activity size={12} style={{ color: '#38BDF8' }} />, label: 'Project Rate',   value: usd(projectRate) },
@@ -149,7 +149,7 @@ const ProjectsOverview = ({ data }) => {
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, marginBottom: 24 }}>
         {[
           { icon: <AlertCircle size={12} style={{ color: '#F87171' }} />,  label: 'Escalated',          value: escalated },
           { icon: <CheckCircle2 size={12} style={{ color: '#00bcff' }} />, label: 'KPMG Assigned',      value: kpmg },
@@ -186,7 +186,7 @@ const ProjectsOverview = ({ data }) => {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 260px', gap: 20, marginBottom: 28 }}>
+      <div className="split-260" style={{ gap: 20, marginBottom: 28 }}>
         <div style={{ background: 'var(--bg-card)', borderRadius: 16, padding: '22px', border: '1px solid var(--border)' }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-2)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 16 }}>Projects by Phase &amp; Health</div>
           <ResponsiveContainer width="100%" height={190}>
@@ -234,8 +234,8 @@ const ProjectsOverview = ({ data }) => {
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>Projects</span>
           <span className="font-data" style={{ fontSize: 10, color: 'var(--text-3)' }}>{filtered.length} shown</span>
         </div>
-        <ProjectHeader borderBottom="1px solid var(--border)" />
-        <div style={{ maxHeight: 500, overflowY: 'auto' }}>
+        <div style={{ maxHeight: 540, overflow: 'auto' }}>
+          <ProjectHeader borderBottom="1px solid var(--border)" sticky />
           {filtered.length === 0 ? (
             <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-3)', fontSize: 13, fontWeight: 600 }}>No projects match the filters</div>
           ) : filtered.slice(0, 250).map((p, i) => (
