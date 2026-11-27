@@ -1,16 +1,36 @@
-# React + Vite
+# PS Analytics
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Dashboard de utilización y proyectos de Professional Services LATAM.
 
-Currently, two official plugins are available:
+- **Frontend:** React + Vite + Tailwind + Recharts (`src/`).
+- **Backend:** Express (`server/`). Sirve el frontend compilado, guarda los datos en PostgreSQL, valida la contraseña y llama a Gemini para el AI Assistant (la clave nunca llega al navegador).
+- **Datos:** tabla `docs` (colección, id, JSON). Colecciones: `ps_entries_v2` (horas por empleado y mes) y `ps_projects_v1` (proyectos de Salesforce).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Variables de entorno (Secrets en Replit)
 
-## React Compiler
+| Variable | Para qué |
+|---|---|
+| `DATABASE_URL` | La crea Replit al agregar la base PostgreSQL. |
+| `APP_PASSWORD` | Contraseña de la pantalla de login. |
+| `SESSION_SECRET` | Texto largo al azar para firmar la sesión. |
+| `GEMINI_API_KEY` | Clave de Google AI Studio para el AI Assistant. Sin ella, el resto funciona igual. |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Publicar en Replit
 
-## Expanding the ESLint configuration
+1. En Replit: **Create Repl → Import from GitHub** con este repositorio.
+2. En el panel **Database**, crear una base **PostgreSQL** (genera `DATABASE_URL`).
+3. En **Secrets**, agregar `APP_PASSWORD`, `SESSION_SECRET` y `GEMINI_API_KEY`.
+4. En la **Shell**: `npm install` y luego `npm run import:firestore` para copiar los datos desde la base de Firebase antigua (solo lee; no modifica Firebase). Se puede repetir sin duplicar.
+5. **Run** para probar y luego **Publish** (Autoscale). El build y el arranque ya están en `.replit`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+La base de desarrollo y la de producción de Replit son distintas: si se publica, hay que correr el paso 4 también contra la base de producción (o subir los reportes de nuevo desde la app).
+
+## Desarrollo local
+
+```bash
+npm install
+cp .env.example .env        # completar DATABASE_URL y APP_PASSWORD
+npm run dev:server          # API en http://localhost:3000
+npm run dev                 # frontend en http://localhost:5173 (redirige /api al servidor)
+npm test                    # pruebas del servidor
+```

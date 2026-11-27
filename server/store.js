@@ -1,0 +1,90 @@
+import pg from 'pg';
+
+// Firestore-shaped storage: one row per document, its fields kept as JSON.
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS docs (
+    collection TEXT  NOT NULL,
+    id         TEXT  NOT NULL,
+    data       JSONB NOT NULL,
+    PRIMARY KEY (collection, id)
+  );
+  CREATE INDEX IF NOT EXISTS docs_month_idx ON docs (collection, (data->>'month'));
+`;
+
+const INSERT_CHUNK = 500;
+
+export const createPgStore = (connectionString) => {
+  const pool = new pg.Pool({ connectionString });
+
+  return {
+    async init() {
+      await pool.query(SCHEMA);
+    },
+
+    async getDocs(collection) {
+      const { rows } = await pool.query('SELECT id, data FROM docs WHERE collection = $1', [collection]);
+      return rows.map(r => ({ ...r.data, id: r.id }));
+    },
+
+    // Deletes the matching docs and inserts the new ones in a single transaction,
+    // so readers never see a half-replaced month.
+    async replaceDocs(collection, docs, where = {}) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        if (where.month) {
+          await client.query("DELETE FROM docs WHERE collection = $1 AND data->>'month' = $2", [collection, where.month]);
+        } else {
+          await client.query('DELETE FROM docs WHERE collection = $1', [collection]);
+        }
+        for (let i = 0; i < docs.length; i += INSERT_CHUNK) {
+          const chunk = docs.slice(i, i + INSERT_CHUNK);
+          const values = [];
+          const params = [];
+          chunk.forEach((d, j) => {
+            values.push(`($1, $${j * 2 + 2}, $${j * 2 + 3})`);
+            params.push(d.id, JSON.stringify(d.data));
+          });
+          await client.query(
+            `INSERT INTO docs (collection, id, data) VALUES ${values.join(', ')}
+             ON CONFLICT (collection, id) DO UPDATE SET data = EXCLUDED.data`,
+            [collection, ...params],
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async close() {
+      await pool.end();
+    },
+  };
+};
+
+// Same interface, kept in memory. Used by the tests.
+export const createMemoryStore = () => {
+  const data = new Map();
+  const col = (name) => {
+    if (!data.has(name)) data.set(name, new Map());
+    return data.get(name);
+  };
+  return {
+    async init() {},
+    async getDocs(collection) {
+      return [...col(collection)].map(([id, d]) => ({ ...d, id }));
+    },
+    async replaceDocs(collection, docs, where = {}) {
+      const c = col(collection);
+      for (const [id, d] of c) {
+        if (!where.month || d.month === where.month) c.delete(id);
+      }
+      docs.forEach(d => c.set(d.id, d.data));
+    },
+    async close() {},
+  };
+};

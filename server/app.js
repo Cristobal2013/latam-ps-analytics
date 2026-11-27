@@ -1,0 +1,106 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import fs from 'node:fs';
+import { buildDataContext, askGemini } from './assistant.js';
+
+export const COLLECTIONS = ['ps_entries_v2', 'ps_projects_v1'];
+const COOKIE = 'ps_session';
+const ONE_WEEK_S = 7 * 24 * 60 * 60;
+
+const readCookie = (req, name) => {
+  const header = req.headers.cookie || '';
+  for (const part of header.split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(v.join('='));
+  }
+  return null;
+};
+
+const sameSecret = (a, b) => {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+};
+
+export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir, secureCookie = false, fetchImpl }) => {
+  if (!password) throw new Error('APP_PASSWORD is required');
+  const sessionToken = crypto.createHmac('sha256', sessionSecret || password).update('ps-analytics-session').digest('hex');
+  const isAuthed = (req) => {
+    const token = readCookie(req, COOKIE);
+    return !!token && sameSecret(token, sessionToken);
+  };
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '25mb' }));
+
+  const cookieFlags = `Path=/; HttpOnly; SameSite=Strict${secureCookie ? '; Secure' : ''}`;
+
+  app.get('/api/session', (req, res) => res.json({ authenticated: isAuthed(req) }));
+
+  app.post('/api/login', (req, res) => {
+    if (!sameSecret(req.body?.password ?? '', password)) return res.status(401).json({ error: 'Invalid password' });
+    res.setHeader('Set-Cookie', `${COOKIE}=${sessionToken}; Max-Age=${ONE_WEEK_S}; ${cookieFlags}`);
+    res.json({ authenticated: true });
+  });
+
+  app.post('/api/logout', (req, res) => {
+    res.setHeader('Set-Cookie', `${COOKIE}=; Max-Age=0; ${cookieFlags}`);
+    res.json({ authenticated: false });
+  });
+
+  app.use('/api', (req, res, next) => (isAuthed(req) ? next() : res.status(401).json({ error: 'Not authenticated' })));
+
+  const checkCollection = (req, res, next) =>
+    COLLECTIONS.includes(req.params.name) ? next() : res.status(404).json({ error: 'Unknown collection' });
+
+  app.get('/api/collections/:name', checkCollection, async (req, res, next) => {
+    try { res.json(await store.getDocs(req.params.name)); } catch (err) { next(err); }
+  });
+
+  app.post('/api/collections/:name/replace', checkCollection, async (req, res, next) => {
+    const { docs, where } = req.body || {};
+    if (!Array.isArray(docs) || docs.some(d => typeof d?.id !== 'string' || !d.id || typeof d.data !== 'object' || d.data === null)) {
+      return res.status(400).json({ error: 'docs must be a list of { id, data }' });
+    }
+    if (where && (Object.keys(where).some(k => k !== 'month') || typeof where.month !== 'string' || !/^\d{4}-\d{2}$/.test(where.month))) {
+      return res.status(400).json({ error: 'where only supports { month: "YYYY-MM" }' });
+    }
+    try {
+      await store.replaceDocs(req.params.name, docs, where);
+      res.json({ replaced: docs.length });
+    } catch (err) { next(err); }
+  });
+
+  app.post('/api/assistant', async (req, res) => {
+    if (!geminiKey) return res.status(503).json({ error: 'GEMINI_API_KEY is not configured on the server' });
+    const { messages, context = 'all' } = req.body || {};
+    if (!Array.isArray(messages) || !messages.length || messages.some(m => typeof m?.content !== 'string')) {
+      return res.status(400).json({ error: 'messages is required' });
+    }
+    if (!['all', 'utilization', 'projects'].includes(context)) return res.status(400).json({ error: 'Unknown context' });
+    try {
+      const [hours, projects] = await Promise.all([store.getDocs('ps_entries_v2'), store.getDocs('ps_projects_v1')]);
+      const dataContext = buildDataContext(context, hours, projects);
+      const answer = await askGemini({ apiKey: geminiKey, messages, dataContext, fetchImpl });
+      res.json({ answer });
+    } catch (err) {
+      res.status(502).json({ error: err.message });
+    }
+  });
+
+  if (staticDir && fs.existsSync(staticDir)) {
+    app.use(express.static(staticDir));
+    app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(staticDir, 'index.html')));
+  }
+
+  // Express only treats a 4-argument function as an error handler.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  });
+
+  return app;
+};

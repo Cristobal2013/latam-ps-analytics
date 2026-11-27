@@ -1,0 +1,94 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from './app.js';
+import { createMemoryStore } from './store.js';
+import { buildDataContext, buildGeminiContents } from './assistant.js';
+
+let server, base, store, geminiCalls;
+
+const fakeGemini = async (url, init) => {
+  geminiCalls.push({ url, body: JSON.parse(init.body) });
+  return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'respuesta' }] } }] }) };
+};
+
+before(async () => {
+  store = createMemoryStore();
+  geminiCalls = [];
+  const app = createApp({ store, password: 'secret', geminiKey: 'gk', fetchImpl: fakeGemini });
+  server = app.listen(0);
+  await new Promise(r => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => server.close());
+
+const login = async () => {
+  const res = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) });
+  return res.headers.get('set-cookie').split(';')[0];
+};
+
+const call = (path, cookie, body) => fetch(`${base}${path}`, {
+  method: body ? 'POST' : 'GET',
+  headers: { ...(cookie ? { cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+  body: body ? JSON.stringify(body) : undefined,
+});
+
+test('rejects a wrong password and blocks data without a session', async () => {
+  const bad = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'nope' }) });
+  assert.equal(bad.status, 401);
+  assert.equal((await call('/api/collections/ps_entries_v2')).status, 401);
+  assert.deepEqual(await (await call('/api/session')).json(), { authenticated: false });
+});
+
+test('a session cookie unlocks the data', async () => {
+  const cookie = await login();
+  assert.deepEqual(await (await call('/api/session', cookie)).json(), { authenticated: true });
+  assert.equal((await call('/api/collections/ps_entries_v2', cookie)).status, 200);
+});
+
+test('replacing a month keeps the other months', async () => {
+  const cookie = await login();
+  const doc = (id, month) => ({ id, data: { employee: id, month } });
+  await call('/api/collections/ps_entries_v2/replace', cookie, { docs: [doc('a', '2026-01'), doc('b', '2026-02')] });
+  await call('/api/collections/ps_entries_v2/replace', cookie, { docs: [doc('c', '2026-02')], where: { month: '2026-02' } });
+  const ids = (await (await call('/api/collections/ps_entries_v2', cookie)).json()).map(d => d.id).sort();
+  assert.deepEqual(ids, ['a', 'c']);
+});
+
+test('rejects unknown collections and malformed filters', async () => {
+  const cookie = await login();
+  assert.equal((await call('/api/collections/ps_billing_v1', cookie)).status, 404);
+  const bad = await call('/api/collections/ps_entries_v2/replace', cookie, { docs: [], where: { employee: 'x' } });
+  assert.equal(bad.status, 400);
+});
+
+test('the assistant sends the data context to Gemini with the server key', async () => {
+  const cookie = await login();
+  const res = await call('/api/assistant', cookie, { messages: [{ role: 'user', content: 'hola' }], context: 'utilization' });
+  assert.deepEqual(await res.json(), { answer: 'respuesta' });
+  const last = geminiCalls.at(-1);
+  assert.match(last.url, /key=gk$/);
+  assert.match(last.body.contents[0].parts[0].text, /## UTILIZATION DATA/);
+  assert.match(last.body.contents[0].parts[0].text, /Pregunta: hola/);
+});
+
+test('data context leaves non-billable team out of utilization and flags overdue projects', () => {
+  const hours = [
+    { employee: 'Ana', month: '2026-01', region: 'LATAM', manager: 'M', billableHours: 80, availableHours: 100 },
+    { employee: 'Bob', month: '2026-01', region: 'LATAM', manager: 'M', billableHours: 0, availableHours: 100, isNonBillableTeam: true },
+  ];
+  const projects = [{ accountName: 'Acme', projectName: 'P1', targetGoLiveDate: '2026-01-01' }];
+  const ctx = buildDataContext('all', hours, projects, '2026-02-01');
+  assert.match(ctx, /Utilización global: 80\.0%/);
+  assert.doesNotMatch(ctx, /Bob/);
+  assert.match(ctx, /\[VENCIDO\]/);
+});
+
+test('only the first user turn carries the data context', () => {
+  const contents = buildGeminiContents([
+    { role: 'user', content: 'q1' }, { role: 'assistant', content: 'a1' }, { role: 'user', content: 'q2' },
+  ], 'CTX');
+  assert.match(contents[0].parts[0].text, /CTX/);
+  assert.equal(contents[1].role, 'model');
+  assert.doesNotMatch(contents[2].parts[0].text, /CTX/);
+});
