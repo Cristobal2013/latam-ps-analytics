@@ -1,11 +1,16 @@
 import { HEALTH_COLOR, PHASE_COLOR } from '../lib/projects';
 
 export const ROW_COLUMNS = '20px 80px minmax(0,1fr) 120px 90px minmax(0,1fr) 90px 110px 90px';
+// Below this width the table scrolls sideways instead of squeezing the text columns.
+const ROW_MIN_WIDTH = 980;
 
 const headerLabel = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em' };
 
-export const ProjectHeader = ({ valueLabel = 'Value (USD)', padding = '8px 20px', background = '#F8F7F4', borderBottom }) => (
-  <div style={{ display: 'grid', gridTemplateColumns: ROW_COLUMNS, gap: 10, padding, background, borderBottom }}>
+export const ProjectHeader = ({ valueLabel = 'Value (USD)', padding = '8px 20px', background = '#F8F7F4', borderBottom, sticky = false }) => (
+  <div style={{
+    display: 'grid', gridTemplateColumns: ROW_COLUMNS, gap: 10, padding, background, borderBottom, minWidth: ROW_MIN_WIDTH,
+    ...(sticky ? { position: 'sticky', top: 0, zIndex: 1 } : {}),
+  }}>
     {['', 'ID', 'Account / Project', 'Phase', 'State', 'Owner', 'Go Live', 'Hrs Used / Budget', valueLabel].map(h => (
       <span key={h} style={headerLabel}>{h}</span>
     ))}
@@ -26,7 +31,7 @@ export const ProjectRow = ({ p, today, nested = false, isLast = false }) => {
   return (
     <div
       style={{
-        display: 'grid', gridTemplateColumns: ROW_COLUMNS, gap: 10,
+        display: 'grid', gridTemplateColumns: ROW_COLUMNS, gap: 10, minWidth: ROW_MIN_WIDTH,
         padding: nested ? '9px 20px' : '10px 20px', alignItems: 'center', transition: 'background 0.1s',
         ...(nested ? { borderTop: '1px solid var(--border)' } : { borderBottom: isLast ? 'none' : '1px solid var(--border)' }),
       }}

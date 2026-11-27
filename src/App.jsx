@@ -160,7 +160,7 @@ const App = () => {
         <header style={{
           background: 'rgba(245,244,240,0.85)', backdropFilter: 'blur(12px)', borderBottom: '1px solid var(--border)',
           padding: '14px 32px', position: 'sticky', top: 0, zIndex: 30,
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12,
         }}>
           {mode === 'utilization' && (
             <>
