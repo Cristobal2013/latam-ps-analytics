@@ -14,7 +14,7 @@ const fakeGemini = async (url, init) => {
 before(async () => {
   store = createMemoryStore();
   geminiCalls = [];
-  const app = createApp({ store, password: 'secret', geminiKey: 'gk', fetchImpl: fakeGemini });
+  const app = createApp({ store, password: 'secret', sessionSecret: 'test-session-secret-123', geminiKey: 'gk', fetchImpl: fakeGemini });
   server = app.listen(0);
   await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -44,6 +44,45 @@ test('a session cookie unlocks the data', async () => {
   const cookie = await login();
   assert.deepEqual(await (await call('/api/session', cookie)).json(), { authenticated: true });
   assert.equal((await call('/api/collections/ps_entries_v2', cookie)).status, 200);
+});
+
+const startApp = async (opts) => {
+  const app = createApp({ store: createMemoryStore(), password: 'secret', sessionSecret: 'test-session-secret-123', ...opts });
+  const srv = app.listen(0);
+  await new Promise(r => srv.once('listening', r));
+  return { srv, url: `http://127.0.0.1:${srv.address().port}` };
+};
+const postLogin = (url, password) => fetch(`${url}/api/login`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
+});
+
+test('refuses to start without a strong session secret', () => {
+  assert.throws(() => createApp({ store: createMemoryStore(), password: 'secret' }), /SESSION_SECRET/);
+  assert.throws(() => createApp({ store: createMemoryStore(), password: 'secret', sessionSecret: 'short' }), /SESSION_SECRET/);
+});
+
+test('each login gets a different token, forged or expired tokens are rejected', async () => {
+  let clock = 1_000_000;
+  const { srv, url } = await startApp({ now: () => clock });
+  try {
+    const a = (await postLogin(url, 'secret')).headers.get('set-cookie').split(';')[0];
+    const b = (await postLogin(url, 'secret')).headers.get('set-cookie').split(';')[0];
+    assert.notEqual(a, b);
+    const session = (cookie) => fetch(`${url}/api/session`, { headers: { cookie } }).then(r => r.json());
+    assert.deepEqual(await session(a), { authenticated: true });
+    assert.deepEqual(await session(a.replace(/.$/, c => (c === '0' ? '1' : '0'))), { authenticated: false });
+    clock += 8 * 24 * 60 * 60 * 1000;
+    assert.deepEqual(await session(a), { authenticated: false });
+  } finally { srv.close(); }
+});
+
+test('blocks login after 10 failed attempts', async () => {
+  const { srv, url } = await startApp({});
+  try {
+    for (let i = 0; i < 10; i++) assert.equal((await postLogin(url, 'nope')).status, 401);
+    assert.equal((await postLogin(url, 'nope')).status, 429);
+    assert.equal((await postLogin(url, 'secret')).status, 429);
+  } finally { srv.close(); }
 });
 
 test('replacing a month keeps the other months', async () => {

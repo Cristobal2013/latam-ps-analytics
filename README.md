@@ -12,7 +12,7 @@ Dashboard de utilización y proyectos de Professional Services LATAM.
 |---|---|
 | `DATABASE_URL` | La crea Replit al agregar la base PostgreSQL. |
 | `APP_PASSWORD` | Contraseña de la pantalla de login. |
-| `SESSION_SECRET` | Texto largo al azar para firmar la sesión. |
+| `SESSION_SECRET` | Obligatorio, 16 caracteres o más al azar. Firma las sesiones (duran 7 días). |
 | `GEMINI_API_KEY` | Clave de Google AI Studio para el AI Assistant. Sin ella, el resto funciona igual. |
 
 ## Publicar en Replit

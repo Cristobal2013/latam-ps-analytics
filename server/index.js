@@ -9,6 +9,7 @@ const { DATABASE_URL, APP_PASSWORD, SESSION_SECRET, GEMINI_API_KEY, PORT = 3000,
 
 if (!DATABASE_URL) { console.error('Missing DATABASE_URL (create a PostgreSQL database in Replit).'); process.exit(1); }
 if (!APP_PASSWORD) { console.error('Missing APP_PASSWORD (add it in Replit Secrets).'); process.exit(1); }
+if (!SESSION_SECRET || SESSION_SECRET.length < 16) { console.error('Missing SESSION_SECRET of at least 16 characters (add it in Replit Secrets).'); process.exit(1); }
 if (!GEMINI_API_KEY) console.warn('GEMINI_API_KEY is not set: the AI Assistant will be disabled.');
 
 const store = createPgStore(DATABASE_URL);

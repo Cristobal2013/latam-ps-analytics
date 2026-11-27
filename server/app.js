@@ -23,16 +23,50 @@ const sameSecret = (a, b) => {
   return crypto.timingSafeEqual(ha, hb);
 };
 
-export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir, secureCookie = false, fetchImpl }) => {
+// Failed logins allowed per IP within the window before answering 429.
+const MAX_FAILED_LOGINS = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir, secureCookie = false, fetchImpl, now = Date.now }) => {
   if (!password) throw new Error('APP_PASSWORD is required');
-  const sessionToken = crypto.createHmac('sha256', sessionSecret || password).update('ps-analytics-session').digest('hex');
+  if (!sessionSecret || sessionSecret.length < 16) throw new Error('SESSION_SECRET is required (at least 16 characters)');
+
+  // The key mixes in the password, so changing APP_PASSWORD logs everyone out.
+  const signingKey = crypto.createHash('sha256').update(`${sessionSecret}\0${password}`).digest();
+  const sign = (payload) => crypto.createHmac('sha256', signingKey).update(payload).digest('hex');
+
+  // Token: "<issuedAt>.<nonce>.<signature>", valid for one week.
+  const newSessionToken = () => {
+    const payload = `${now()}.${crypto.randomBytes(16).toString('hex')}`;
+    return `${payload}.${sign(payload)}`;
+  };
   const isAuthed = (req) => {
     const token = readCookie(req, COOKIE);
-    return !!token && sameSecret(token, sessionToken);
+    if (!token) return false;
+    const [issuedAt, nonce, signature] = token.split('.');
+    if (!issuedAt || !nonce || !signature) return false;
+    if (!sameSecret(signature, sign(`${issuedAt}.${nonce}`))) return false;
+    const age = now() - Number(issuedAt);
+    return age >= 0 && age < ONE_WEEK_S * 1000;
+  };
+
+  const failedLogins = new Map();
+  const tooManyAttempts = (ip) => {
+    const entry = failedLogins.get(ip);
+    if (!entry) return false;
+    if (now() - entry.since > LOGIN_WINDOW_MS) { failedLogins.delete(ip); return false; }
+    return entry.count >= MAX_FAILED_LOGINS;
+  };
+  const recordFailure = (ip) => {
+    const entry = failedLogins.get(ip);
+    if (!entry || now() - entry.since > LOGIN_WINDOW_MS) failedLogins.set(ip, { count: 1, since: now() });
+    else entry.count++;
   };
 
   const app = express();
   app.disable('x-powered-by');
+  // Replit puts one proxy in front of the app; this makes req.ip the real client address.
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '25mb' }));
 
   const cookieFlags = `Path=/; HttpOnly; SameSite=Strict${secureCookie ? '; Secure' : ''}`;
@@ -40,8 +74,13 @@ export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir
   app.get('/api/session', (req, res) => res.json({ authenticated: isAuthed(req) }));
 
   app.post('/api/login', (req, res) => {
-    if (!sameSecret(req.body?.password ?? '', password)) return res.status(401).json({ error: 'Invalid password' });
-    res.setHeader('Set-Cookie', `${COOKIE}=${sessionToken}; Max-Age=${ONE_WEEK_S}; ${cookieFlags}`);
+    if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
+    if (!sameSecret(req.body?.password ?? '', password)) {
+      recordFailure(req.ip);
+      return res.status(401).json({ error: 'Invalid password' });
+    }
+    failedLogins.delete(req.ip);
+    res.setHeader('Set-Cookie', `${COOKIE}=${newSessionToken()}; Max-Age=${ONE_WEEK_S}; ${cookieFlags}`);
     res.json({ authenticated: true });
   });
 
