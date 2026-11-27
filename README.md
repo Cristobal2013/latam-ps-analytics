@@ -20,7 +20,7 @@ Dashboard de utilización y proyectos de Professional Services LATAM.
 1. En Replit: **Create Repl → Import from GitHub** con este repositorio.
 2. En el panel **Database**, crear una base **PostgreSQL** (genera `DATABASE_URL`).
 3. En **Secrets**, agregar `APP_PASSWORD`, `SESSION_SECRET` y `GEMINI_API_KEY`.
-4. En la **Shell**: `npm install` y luego `npm run import:firestore` para copiar los datos desde la base de Firebase antigua (solo lee; no modifica Firebase). Se puede repetir sin duplicar.
+4. En la **Shell**: `npm install` y luego cargar los datos. El proyecto de Firebase original se eliminó el 2026-11-27, así que se cargan desde el respaldo (carpeta con `ps_entries_v2.json` y `ps_projects_v1.json`, guardada fuera del repositorio porque tiene datos de empleados): `npm run import:firestore -- <carpeta>`. Se puede repetir sin duplicar. También se pueden volver a subir los Excel desde la app.
 5. **Run** para probar y luego **Publish** (Autoscale). El build y el arranque ya están en `.replit`.
 
 La base de desarrollo y la de producción de Replit son distintas: si se publica, hay que correr el paso 4 también contra la base de producción (o subir los reportes de nuevo desde la app).
