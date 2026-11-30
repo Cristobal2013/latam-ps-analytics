@@ -14,8 +14,15 @@ export const HISTORY_FIELDS = [
 
 // The snapshot is dated by when that backlog was uploaded, so re-snapshotting
 // the same backlog (e.g. a retried upload) overwrites instead of duplicating.
+const DAY_MS = 864e5;
+
 export const buildSnapshot = (docs, now = Date.now()) => {
-  const uploadedAt = Math.max(0, ...docs.map(d => Number(d.uploadedAt) || 0)) || now;
+  // Ignore timestamps that are missing, invalid or in the future (a bad value
+  // would make toISOString throw and block every later upload).
+  const uploadedAt = docs.reduce((max, d) => {
+    const ts = Number(d.uploadedAt);
+    return Number.isFinite(ts) && ts > 0 && ts <= now + DAY_MS && ts > max ? ts : max;
+  }, 0) || now;
   const projects = {};
   for (const d of docs) {
     const compact = {};

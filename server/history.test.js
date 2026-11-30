@@ -6,7 +6,7 @@ import { HISTORY_COLLECTION, MAX_SNAPSHOTS, buildSnapshot, snapshotProjects } fr
 import { compareProjects } from '../src/lib/projectChanges.js';
 
 const startApp = async (store) => {
-  let clock = Date.UTC(2026, 10, 1);
+  let clock = Date.UTC(2026, 11, 31);
   const app = createApp({ store, password: 'secret', sessionSecret: 'test-session-secret-123', now: () => clock });
   const srv = app.listen(0);
   await new Promise(r => srv.once('listening', r));
@@ -60,6 +60,26 @@ test('snapshots are capped and the oldest are dropped', async () => {
   const ids = (await store.getDocs(HISTORY_COLLECTION)).map(s => s.id).sort();
   assert.equal(ids.length, MAX_SNAPSHOTS);
   assert.equal(ids[0], new Date(Date.UTC(2026, 0, 4)).toISOString());
+});
+
+test('invalid or future upload timestamps fall back to now', () => {
+  const now = Date.UTC(2026, 10, 30);
+  for (const uploadedAt of [1e20, 'abc', -5, Infinity, now + 10 * 864e5]) {
+    assert.equal(buildSnapshot([{ id: 'P-1', uploadedAt }], now).id, new Date(now).toISOString());
+  }
+});
+
+test('a failing snapshot does not block the upload', async () => {
+  const store = createMemoryStore();
+  store.putDoc = async () => { throw new Error('disk full'); };
+  const { srv, call } = await startApp(store);
+  const original = console.error;
+  console.error = () => {};
+  try {
+    await upload(call, [{ id: 'P-1' }], 1000);
+    assert.equal((await upload(call, [{ id: 'P-2' }], 2000)).status, 200);
+    assert.deepEqual((await store.getDocs('ps_projects_v1')).map(d => d.id), ['P-2']);
+  } finally { console.error = original; srv.close(); }
 });
 
 test('the same backlog snapshotted twice is stored once', () => {

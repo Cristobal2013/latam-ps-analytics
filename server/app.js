@@ -108,7 +108,10 @@ export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir
       return res.status(400).json({ error: 'where only supports { month: "YYYY-MM" }' });
     }
     try {
-      if (req.params.name === 'ps_projects_v1') await snapshotProjects(store, now());
+      if (req.params.name === 'ps_projects_v1') {
+        // History is a convenience: a failed snapshot must never block the upload.
+        await snapshotProjects(store, now()).catch(err => console.error('Project snapshot failed:', err));
+      }
       await store.replaceDocs(req.params.name, docs, where);
       res.json({ replaced: docs.length });
     } catch (err) { next(err); }
