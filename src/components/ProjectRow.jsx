@@ -1,4 +1,5 @@
-import { HEALTH_COLOR, PHASE_COLOR } from '../lib/projects';
+import { HEALTH_COLOR, PHASE_COLOR, isLive, overdueDays, hoursUsed, hoursUsedPct, hoursColor } from '../lib/projects';
+import { dayDiff, fmtUsd } from '../lib/format';
 
 export const ROW_COLUMNS = '20px 80px minmax(0,1fr) 120px 90px minmax(0,1fr) 90px 110px 90px';
 // Below this width the table scrolls sideways instead of squeezing the text columns.
@@ -19,11 +20,15 @@ export const ProjectHeader = ({ valueLabel = 'Value (USD)', padding = '8px 20px'
 
 // `nested` is the denser variant used inside the By Manager accordion.
 export const ProjectRow = ({ p, today, nested = false, isLast = false, onOpen }) => {
-  const hrsUsed = p.budgetedHours - (p.contractedHoursRem || 0);
-  const pct     = p.budgetedHours > 0 ? (hrsUsed / p.budgetedHours) * 100 : null;
+  const hrsUsed = hoursUsed(p);
+  const pct     = hoursUsedPct(p);
   const goLive  = p.targetGoLiveDate;
-  const days    = goLive ? Math.ceil((new Date(goLive) - new Date(today)) / 864e5) : null;
-  const goLiveColor = goLive ? (days < 0 ? '#F87171' : days <= 30 ? '#FB923C' : 'var(--text-3)') : 'var(--text-3)';
+  // Same rule as the Overdue KPI and the alerts: a live project is never overdue.
+  const late     = overdueDays(p, today);
+  const daysLeft = goLive && !isLive(p) ? dayDiff(today, goLive) : null;
+  const soon     = !late && daysLeft !== null && daysLeft >= 0 && daysLeft <= 30;
+  const goLiveColor = late ? '#F87171' : soon ? '#FB923C' : 'var(--text-3)';
+  const goLiveTitle = isLive(p) ? `Live since ${p.finalGoLiveDate}` : late ? `${late}d overdue` : daysLeft !== null ? `${daysLeft}d remaining` : '';
   const billable = p.utilizationCategory === 'Billable';
   const health   = HEALTH_COLOR[p.health] || '#9CA3AF';
   const dot      = nested ? 7 : 8;
@@ -73,25 +78,25 @@ export const ProjectRow = ({ p, today, nested = false, isLast = false, onOpen })
         )}
       </div>
       <span className="font-data"
-        style={{ fontSize: 10, fontWeight: days !== null && days <= 30 ? 700 : 400, color: goLiveColor }}
-        title={days !== null ? (days < 0 ? `${Math.abs(days)}d overdue` : `${days}d remaining`) : ''}>
+        style={{ fontSize: 10, fontWeight: late || soon ? 700 : 400, color: goLiveColor }}
+        title={goLiveTitle}>
         {goLive || '—'}
       </span>
       <div>
         {p.budgetedHours > 0 ? (
           <>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 3, marginBottom: 3 }}>
-              <span className="font-data" style={{ fontSize: 11, fontWeight: 700, color: pct !== null && pct > 80 ? '#F87171' : pct > 50 ? '#FFB800' : 'var(--text-1)' }}>{hrsUsed.toLocaleString()}</span>
+              <span className="font-data" style={{ fontSize: 11, fontWeight: 700, color: pct >= 90 ? hoursColor(pct) : 'var(--text-1)' }}>{hrsUsed.toLocaleString()}</span>
               <span style={{ fontSize: 9, color: 'var(--text-3)' }}>{`/ ${p.budgetedHours.toLocaleString()}`}</span>
             </div>
             <div style={{ height: 3, background: 'var(--border)', borderRadius: 3, overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${Math.min(pct || 0, 100)}%`, background: pct > 80 ? '#F87171' : pct > 50 ? '#FFB800' : '#00bcff', borderRadius: 3 }} />
+              <div style={{ height: '100%', width: `${Math.min(pct || 0, 100)}%`, background: hoursColor(pct), borderRadius: 3 }} />
             </div>
           </>
         ) : <span style={{ fontSize: 10, color: 'var(--text-3)' }}>—</span>}
       </div>
       <span className="font-data" style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-1)' }}>
-        {p.bookingValue ? `$${p.bookingValue.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—'}
+        {p.bookingValue ? fmtUsd(p.bookingValue) : '—'}
       </span>
     </div>
   );

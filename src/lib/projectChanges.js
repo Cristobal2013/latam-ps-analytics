@@ -2,9 +2,9 @@
 // `current` is the list of project docs; `baseline` maps project id -> the
 // compact fields stored in the snapshot (see server/history.js).
 
-const HEALTH_RANK = { Green: 0, Yellow: 1, Red: 2 };
+import { dayDiff } from './format.js';
 
-export const daysBetween = (from, to) => Math.round((new Date(to) - new Date(from)) / 864e5);
+const HEALTH_RANK = { Green: 0, Yellow: 1, Red: 2 };
 
 // `since` (YYYY-MM-DD, the baseline's upload date) keeps go-lives that happened
 // before the baseline out of "went live" when the baseline lacked the date.
@@ -33,7 +33,7 @@ export const compareProjects = (current, baseline, since) => {
       out.phaseChanged.push({ p, from: before.currentPhase, to: p.currentPhase });
     }
     if (before.targetGoLiveDate && p.targetGoLiveDate && before.targetGoLiveDate !== p.targetGoLiveDate) {
-      out.goLiveMoved.push({ p, from: before.targetGoLiveDate, to: p.targetGoLiveDate, days: daysBetween(before.targetGoLiveDate, p.targetGoLiveDate) });
+      out.goLiveMoved.push({ p, from: before.targetGoLiveDate, to: p.targetGoLiveDate, days: dayDiff(before.targetGoLiveDate, p.targetGoLiveDate) });
     }
     if (!before.finalGoLiveDate && p.finalGoLiveDate && (!since || p.finalGoLiveDate >= since)) {
       out.wentLive.push({ p, date: p.finalGoLiveDate });

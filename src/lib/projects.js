@@ -1,3 +1,5 @@
+import { dayDiff } from './format.js';
+
 export const HEALTH_COLOR = { Green: '#22C55E', Yellow: '#FFB800', Red: '#F87171' };
 
 export const PHASE_COLOR = {
@@ -7,23 +9,40 @@ export const PHASE_COLOR = {
   'Pending Support Transition': '#6B7280',
 };
 
-export const todayStr = () => new Date().toISOString().split('T')[0];
-
 const PRE_LIVE_PHASES = ['Initiation', 'Design', 'Build', 'Test', 'Cutover'];
 
-const dayDiff = (from, to) => Math.round((new Date(to) - new Date(from)) / 864e5);
+// The rules below are the single definition used by KPIs, lists, alerts and the
+// detail panel, so every screen counts the same projects.
+
+export const isLive = (p) => !!p.finalGoLiveDate;
+
+// Hours used and % of budget; null when the project has no budget.
+export const hoursUsed = (p) => (p.budgetedHours > 0 ? p.budgetedHours - (p.contractedHoursRem || 0) : null);
+export const hoursUsedPct = (p) => (p.budgetedHours > 0 ? (hoursUsed(p) / p.budgetedHours) * 100 : null);
+
+export const isOutOfHours = (p) => p.budgetedHours > 0 && (p.contractedHoursRem || 0) <= 0;
+
+// Days past the target go-live for an Active project that has not gone live; 0 otherwise.
+export const overdueDays = (p, today) => (
+  p.projectState === 'Active' && !isLive(p) && p.targetGoLiveDate && p.targetGoLiveDate < today
+    ? dayDiff(p.targetGoLiveDate, today) : 0
+);
+export const isOverdue = (p, today) => overdueDays(p, today) > 0;
+
+// Same thresholds as the alerts: amber from 90% of the budget, red from 100%.
+export const hoursColor = (pct) => (pct >= 100 ? '#F87171' : pct >= 90 ? '#FFB800' : '#00bcff');
 
 // Reasons a project needs attention, most serious first.
 export const projectAlerts = (p, today) => {
   const alerts = [];
   const active = p.projectState === 'Active';
-  const live = !!p.finalGoLiveDate;
-  const overdueDays = active && !live && p.targetGoLiveDate && p.targetGoLiveDate < today ? dayDiff(p.targetGoLiveDate, today) : 0;
-  const pctUsed = p.budgetedHours > 0 ? ((p.budgetedHours - (p.contractedHoursRem || 0)) / p.budgetedHours) * 100 : null;
+  const live = isLive(p);
+  const late = overdueDays(p, today);
+  const pctUsed = hoursUsedPct(p);
 
   if (p.isEscalated) alerts.push({ level: 'red', text: 'Escalated' });
-  if (overdueDays) alerts.push({ level: overdueDays > 90 ? 'red' : 'amber', text: `Go-live overdue by ${overdueDays} days (target ${p.targetGoLiveDate})` });
-  if (overdueDays && p.health === 'Green') alerts.push({ level: 'amber', text: 'Health is Green but the go-live date has passed' });
+  if (late) alerts.push({ level: late > 90 ? 'red' : 'amber', text: `Go-live overdue by ${late} days (target ${p.targetGoLiveDate})` });
+  if (late && p.health === 'Green') alerts.push({ level: 'amber', text: 'Health is Green but the go-live date has passed' });
   if (pctUsed !== null && pctUsed >= 90 && !live && p.projectState !== 'Closed') {
     alerts.push({ level: pctUsed >= 100 ? 'red' : 'amber', text: `${Math.round(pctUsed)}% of budgeted hours used and not live yet` });
   }
@@ -43,7 +62,7 @@ export const projectAlerts = (p, today) => {
     if (liveDays > 30) {
       alerts.push({ level: liveDays > 90 ? 'red' : 'amber', text: `Live since ${p.finalGoLiveDate} (${liveDays} days) and still Active: close it or move it to support` });
     }
-    if (p.budgetedHours > 0 && (p.contractedHoursRem || 0) <= 0) {
+    if (isOutOfHours(p)) {
       alerts.push({ level: 'amber', text: 'No contracted hours left and still Active' });
     }
     if (PRE_LIVE_PHASES.includes(p.currentPhase)) {

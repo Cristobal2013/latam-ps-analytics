@@ -4,7 +4,7 @@ import {
   PanelLeftClose, PanelLeftOpen, History, LogOut,
 } from 'lucide-react';
 import { api } from './lib/api';
-import { todayStr } from './lib/projects';
+import { todayStr } from './lib/format';
 import { FilterControl } from './components/common';
 import ProjectDetail from './components/ProjectDetail';
 import ProjectChangesView from './views/ProjectChangesView';

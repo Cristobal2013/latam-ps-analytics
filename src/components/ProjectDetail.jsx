@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { X, AlertTriangle, AlertCircle, History } from 'lucide-react';
 import { api } from '../lib/api';
-import { HEALTH_COLOR, PHASE_COLOR, projectAlerts } from '../lib/projects';
+import { HEALTH_COLOR, PHASE_COLOR, projectAlerts, hoursUsed, hoursUsedPct, hoursColor } from '../lib/projects';
+import { fmtUsd, fmtHours as hrs } from '../lib/format';
 
-const usd = (n) => (n ? `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—');
-const hrs = (n) => (n || n === 0 ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 }) : '—');
+const usd = (n) => (n ? fmtUsd(n) : '—');
 
 const sectionTitle = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', margin: '0 0 10px' };
 
@@ -88,9 +88,9 @@ const ProjectDetail = ({ project: p, today, onClose }) => {
   }, [p.id]);
 
   const alerts = projectAlerts(p, today);
-  const used = p.budgetedHours > 0 ? p.budgetedHours - (p.contractedHoursRem || 0) : null;
-  const pct = used !== null ? (used / p.budgetedHours) * 100 : null;
-  const barColor = pct > 90 ? '#F87171' : pct > 70 ? '#FFB800' : '#00bcff';
+  const used = hoursUsed(p);
+  const pct = hoursUsedPct(p);
+  const barColor = hoursColor(pct);
   const health = HEALTH_COLOR[p.health] || '#9CA3AF';
 
   return (

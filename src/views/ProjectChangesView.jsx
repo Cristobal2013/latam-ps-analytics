@@ -5,9 +5,7 @@ import {
 import { api } from '../lib/api';
 import { compareProjects } from '../lib/projectChanges';
 import { HEALTH_COLOR } from '../lib/projects';
-
-const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-const hrs = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
+import { fmtDate, fmtHours as hrs } from '../lib/format';
 
 // Each category: which list it shows and how to describe one change.
 const CATEGORIES = [

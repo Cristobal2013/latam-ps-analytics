@@ -5,8 +5,8 @@ import {
 import { FolderKanban, CheckCircle2, Clock, AlertCircle, TrendingUp, Target, Activity, UserCheck } from 'lucide-react';
 import { FilterControl, MultiSelect } from '../components/common';
 import { ProjectHeader, ProjectRow } from '../components/ProjectRow';
-
-const usd = (n) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+import { HEALTH_COLOR, isOutOfHours as isNoHours, isOverdue, hoursColor } from '../lib/projects';
+import { todayStr, fmtUsd as usd } from '../lib/format';
 
 const ProjectsOverview = ({ data, onOpenProject }) => {
   const [filterHealth,    setFilterHealth]    = useState('All');
@@ -19,9 +19,7 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
   const [filterOverdue,   setFilterOverdue]   = useState(false);
   const [search,          setSearch]          = useState('');
 
-  const today = new Date().toISOString().split('T')[0];
-  const isNoHours = (p) => p.budgetedHours > 0 && p.contractedHoursRem === 0;
-  const isOverdue = (p) => p.projectState === 'Active' && p.targetGoLiveDate && p.targetGoLiveDate < today;
+  const today = todayStr();
 
   const filtered = useMemo(() => data.filter(p => {
     if (filterEscalated && !p.isEscalated) return false;
@@ -34,7 +32,7 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
       if ((filterBillable === 'Billable' && !billable) || (filterBillable === 'Non-Billable' && billable)) return false;
     }
     if (filterNoHours && !isNoHours(p)) return false;
-    if (filterOverdue && !isOverdue(p)) return false;
+    if (filterOverdue && !isOverdue(p, today)) return false;
     if (search) {
       const q = search.toLowerCase();
       if (!p.accountName?.toLowerCase().includes(q) &&
@@ -42,7 +40,6 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
           !p.projectId?.toLowerCase().includes(q)) return false;
     }
     return true;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [data, filterHealth, filterState, filterManagers, filterOwner, filterBillable, filterEscalated, filterNoHours, filterOverdue, search, today]);
 
   const total        = filtered.length;
@@ -53,7 +50,7 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
   const greenCount   = filtered.filter(p => p.health === 'Green').length;
   const escalated    = filtered.filter(p => p.isEscalated).length;
   const noHours      = filtered.filter(isNoHours).length;
-  const overdue      = filtered.filter(isOverdue).length;
+  const overdue      = filtered.filter(p => isOverdue(p, today)).length;
   const bookingValue = filtered.reduce((s, p) => s + (p.bookingValue || 0), 0);
   const projectRate  = filtered.reduce((s, p) => s + (p.projectRateConverted || 0), 0);
   const budgeted     = filtered.reduce((s, p) => s + (p.budgetedHours || 0), 0);
@@ -93,9 +90,9 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
   }));
 
   const healthPieData = [
-    { name: 'Green',  value: greenCount,  color: '#22C55E' },
-    { name: 'Yellow', value: yellowCount, color: '#FFB800' },
-    { name: 'Red',    value: redCount,    color: '#F87171' },
+    { name: 'Green',  value: greenCount,  color: HEALTH_COLOR.Green },
+    { name: 'Yellow', value: yellowCount, color: HEALTH_COLOR.Yellow },
+    { name: 'Red',    value: redCount,    color: HEALTH_COLOR.Red },
   ].filter(d => d.value > 0);
 
   if (data.length === 0) return (
@@ -109,7 +106,7 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
   const miniLabel = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em' };
   const miniCard  = { background: 'var(--bg-card)', borderRadius: 10, padding: '12px 16px', border: '1px solid var(--border)' };
   const chartTooltip = { borderRadius: 10, border: '1px solid var(--border)', fontFamily: 'Outfit', fontSize: 11 };
-  const usedColor = pctUsed > 80 ? '#F87171' : pctUsed > 50 ? '#FFB800' : '#4ADE80';
+  const usedColor = hoursColor(pctUsed);
 
   return (
     <div className="animate-in">
@@ -195,9 +192,9 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
               <XAxis dataKey="name" tick={{ fontSize: 9, fill: 'var(--text-3)', fontFamily: 'Outfit' }} tickLine={false} axisLine={false} />
               <YAxis tick={{ fontSize: 9, fill: 'var(--text-3)', fontFamily: 'JetBrains Mono' }} tickLine={false} axisLine={false} width={24} />
               <Tooltip contentStyle={chartTooltip} formatter={(v, n) => [v, n]} />
-              <Bar dataKey="Green"  stackId="a" fill="#00bcff" />
-              <Bar dataKey="Yellow" stackId="a" fill="#FFB800" />
-              <Bar dataKey="Red"    stackId="a" fill="#F87171" radius={[4,4,0,0]} />
+              <Bar dataKey="Green"  stackId="a" fill={HEALTH_COLOR.Green} />
+              <Bar dataKey="Yellow" stackId="a" fill={HEALTH_COLOR.Yellow} />
+              <Bar dataKey="Red"    stackId="a" fill={HEALTH_COLOR.Red} radius={[4,4,0,0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

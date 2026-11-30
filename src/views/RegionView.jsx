@@ -2,33 +2,20 @@ import { useState, useMemo } from 'react';
 import { AlertCircle, Earth } from 'lucide-react';
 import { REGION_COLORS, semaphore, fiscalYear, fiscalQuarter, QUARTER_MONTHS } from '../lib/constants';
 import { EmptyState } from '../components/common';
+import { isBillableTeam, summarize, summarizeBy } from '../lib/utilization';
 
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
+const regionOf = d => d.region || 'N/A';
 
 const RegionView = ({ data }) => {
   const [view, setView] = useState('monthly');
   const [pickedFY, setPickedFY] = useState(null);
 
-  const billableTeam = useMemo(() => data.filter(d => !d.isNonBillableTeam), [data]);
+  const billableTeam = useMemo(() => data.filter(isBillableTeam), [data]);
 
-  const regionList = useMemo(() => {
-    const map = {};
-    billableTeam.forEach(d => {
-      const k = d.region || 'N/A';
-      if (!map[k]) map[k] = { name: k, billable: 0, available: 0, target: 0, total: 0, empSet: new Set() };
-      map[k].billable  += (d.billableHours  || 0);
-      map[k].available += (d.availableHours || 0);
-      map[k].target    += (d.targetHours    || 0);
-      map[k].total     += (d.hours          || 0);
-      map[k].empSet.add(d.employee);
-    });
-    return Object.values(map).map(r => ({
-      name: r.name, billable: r.billable, available: r.available, target: r.target, total: r.total,
-      headcount:  r.empSet.size,
-      util:       r.available > 0 ? (r.billable / r.available) * 100 : 0,
-      attainment: r.target    > 0 ? (r.billable / r.target)    * 100 : 0,
-    })).sort((a, b) => b.util - a.util);
-  }, [billableTeam]);
+  const regionList = useMemo(() => summarizeBy(billableTeam, regionOf)
+    .map(r => ({ ...r, util: r.util ?? 0, attainment: r.attainment ?? 0 }))
+    .sort((a, b) => b.util - a.util), [billableTeam]);
 
   const fiscalYears = useMemo(
     () => [...new Set(billableTeam.map(d => fiscalYear(d.month)).filter(Boolean))].sort(),
@@ -37,37 +24,11 @@ const RegionView = ({ data }) => {
   const selectedFY = pickedFY ?? (fiscalYears[fiscalYears.length - 1] || null);
 
   const quarterRows = useMemo(() => {
-    const rows = selectedFY ? billableTeam.filter(d => fiscalYear(d.month) === selectedFY) : billableTeam;
-    const map = {};
-    rows.forEach(d => {
-      const region = d.region || 'N/A';
-      const q = fiscalQuarter(d.month);
-      if (!q) return;
-      if (!map[region]) {
-        map[region] = { name: region };
-        QUARTERS.forEach(qq => { map[region][qq] = { billable: 0, available: 0, target: 0 }; });
-      }
-      map[region][q].billable  += (d.billableHours  || 0);
-      map[region][q].available += (d.availableHours || 0);
-      map[region][q].target    += (d.targetHours    || 0);
-    });
-    return Object.values(map).map(r => {
-      let bill = 0, avail = 0, tgt = 0;
-      const quarters = {};
-      QUARTERS.forEach(q => {
-        const { billable, available, target } = r[q];
-        quarters[q] = {
-          util:       available > 0 ? (billable / available) * 100 : null,
-          attainment: target    > 0 ? (billable / target)    * 100 : null,
-          billable, available,
-        };
-        bill += billable; avail += available; tgt += target;
-      });
-      quarters.FY = {
-        util:       avail > 0 ? (bill / avail) * 100 : null,
-        attainment: tgt   > 0 ? (bill / tgt)   * 100 : null,
-        billable: bill, available: avail,
-      };
+    const rows = (selectedFY ? billableTeam.filter(d => fiscalYear(d.month) === selectedFY) : billableTeam)
+      .filter(d => fiscalQuarter(d.month));
+    return summarizeBy(rows, regionOf).map(r => {
+      const quarters = { FY: summarize(r.items) };
+      QUARTERS.forEach(q => { quarters[q] = summarize(r.items.filter(d => fiscalQuarter(d.month) === q)); });
       return { name: r.name, quarters };
     }).sort((a, b) => (b.quarters.FY.util || 0) - (a.quarters.FY.util || 0));
   }, [billableTeam, selectedFY]);

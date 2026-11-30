@@ -2,61 +2,31 @@ import { useMemo } from 'react';
 import { Briefcase } from 'lucide-react';
 import { REGION_COLORS, NB_COLORS, semaphore } from '../lib/constants';
 import { EmptyState } from '../components/common';
-
-const NB_KEYS = [
-  'nbSovosInternal', 'nbTimeOff', 'nbCustomerSupport', 'nbTraining', 'nbSalesScoping', 'nbProductDev',
-  'nbProductIssues', 'nbMigration', 'nbMarketing', 'nbTrainerOnboarding', 'nbLeave',
-];
+import { NB_CATEGORIES, summarizeBy, sumOf } from '../lib/utilization';
 
 const GroupedView = ({ data, groupKey, showDetail = false }) => {
-  const sorted = useMemo(() => {
-    const map = {};
-    data.forEach(d => {
-      const k = d[groupKey] || 'N/A';
-      if (!map[k]) {
-        map[k] = {
-          name: k, total: 0, billable: 0, available: 0, target: 0,
-          region: d.region || 'N/A', workerCategory: d.workerCategory || '',
-          orgLeader: d.orgLeader || '', department: d.department || '',
-          isNonBillableTeam: false,
-        };
-        NB_KEYS.forEach(nk => { map[k][nk] = 0; });
-      }
-      if (!d.isNonBillableTeam) {
-        map[k].total     += (d.hours          || 0);
-        map[k].billable  += (d.billableHours  || 0);
-        map[k].available += (d.availableHours || 0);
-        map[k].target    += (d.targetHours    || 0);
-      } else {
-        map[k].isNonBillableTeam = true;
-      }
-      NB_KEYS.forEach(nk => { map[k][nk] += (d[nk] || 0); });
-    });
-    return Object.values(map).sort((a, b) => b.available - a.available);
-  }, [data, groupKey]);
+  const sorted = useMemo(() => summarizeBy(data, d => d[groupKey] || 'N/A').map(g => {
+    const first = g.items[0];
+    return {
+      ...g,
+      region: first.region || 'N/A', workerCategory: first.workerCategory || '',
+      orgLeader: first.orgLeader || '', department: first.department || '',
+      isNonBillableTeam: g.items.some(d => d.isNonBillableTeam),
+      nbTop: NB_CATEGORIES.map(c => ({ label: c.label, value: sumOf(g.items, c.key) }))
+        .filter(c => c.value > 0).sort((a, b) => b.value - a.value).slice(0, 3),
+    };
+  }).sort((a, b) => b.available - a.available), [data, groupKey]);
 
   if (!sorted.length) return <EmptyState />;
 
   return (
     <div className="animate-in card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 14 }}>
       {sorted.map((item, i) => {
-        const util       = item.available > 0 ? (item.billable / item.available) * 100 : 0;
-        const attainment = item.target    > 0 ? (item.billable / item.target)    * 100 : 0;
+        const util       = item.util ?? 0;
+        const attainment = item.attainment ?? 0;
         const color      = REGION_COLORS[item.region] || '#6B7280';
         const barColor   = semaphore(util);
-
-        const nbTop = [
-          { label: 'Sovos Internal', value: item.nbSovosInternal },
-          { label: 'Time-Off',       value: item.nbTimeOff },
-          { label: 'Cust. Support',  value: item.nbCustomerSupport },
-          { label: 'Training',       value: item.nbTraining },
-          { label: 'Sales',          value: item.nbSalesScoping },
-          { label: 'Product Dev',    value: item.nbProductDev },
-          { label: 'Product Issues', value: item.nbProductIssues },
-          { label: 'Migration',      value: item.nbMigration },
-          { label: 'Marketing',      value: item.nbMarketing },
-          { label: 'Leave',          value: item.nbLeave },
-        ].filter(c => c.value > 0).sort((a, b) => b.value - a.value).slice(0, 3);
+        const nbTop      = item.nbTop;
 
         return (
           <div key={i} className="stat-card" style={{

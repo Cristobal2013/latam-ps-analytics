@@ -5,53 +5,27 @@ import {
 import { UserCheck, Clock, Activity, Target, CheckCircle2, AlertCircle } from 'lucide-react';
 import { REGION_COLORS, NB_COLORS, semaphore } from '../lib/constants';
 import { EmptyState } from '../components/common';
+import { NB_CATEGORIES, isBillableTeam, summarize, summarizeBy, sumOf } from '../lib/utilization';
 
-const NB_CATEGORIES = [
-  { key: 'nbSovosInternal',      label: 'Sovos Internal' },
-  { key: 'nbTimeOff',            label: 'Time-Off' },
-  { key: 'nbCustomerSupport',    label: 'Customer Support' },
-  { key: 'nbTraining',           label: 'Training' },
-  { key: 'nbSalesScoping',       label: 'Sales & Scoping' },
-  { key: 'nbProductDev',         label: 'Product & Dev' },
-  { key: 'nbProductIssues',      label: 'Product Issues' },
-  { key: 'nbMigration',          label: 'Migration' },
-  { key: 'nbMarketing',          label: 'Marketing' },
-  { key: 'nbTrainerOnboarding',  label: 'Trainer' },
-  { key: 'nbLeave',              label: 'Leave' },
-];
+const CHART_KEYS = {
+  month:    d => d.month    || 'N/A',
+  region:   d => d.region   || 'N/A',
+  employee: d => d.employee || 'N/A',
+};
 
 const DashboardView = ({ data }) => {
   const [chartView, setChartView] = useState('employee');
 
   const stats = useMemo(() => {
-    const billableTeam = data.filter(d => !d.isNonBillableTeam);
-    const total     = billableTeam.reduce((s, d) => s + (d.hours          || 0), 0);
-    const available = billableTeam.reduce((s, d) => s + (d.availableHours || 0), 0);
-    const billable  = billableTeam.reduce((s, d) => s + (d.billableHours  || 0), 0);
-    const nonBill   = data.reduce((s, d) => s + (d.nonBillableHours || 0), 0);
-    const target    = billableTeam.reduce((s, d) => s + (d.targetHours    || 0), 0);
-    const headcount = new Set(billableTeam.map(d => d.employee)).size;
-    return {
-      total, available, billable, nonBill, target, headcount,
-      util:       available > 0 ? (billable / available) * 100 : 0,
-      attainment: target    > 0 ? (billable / target)    * 100 : 0,
-    };
+    const s = summarize(data);
+    // Non-billable hours include the Non Billable Team, unlike the percentages.
+    return { ...s, nonBill: sumOf(data, 'nonBillableHours'), util: s.util ?? 0, attainment: s.attainment ?? 0 };
   }, [data]);
 
   const chartData = useMemo(() => {
-    if (!data.length) return [];
-    const map = {};
-    data.filter(d => !d.isNonBillableTeam).forEach(d => {
-      const k = chartView === 'month'  ? (d.month   || 'N/A')
-              : chartView === 'region' ? (d.region  || 'N/A')
-              :                          (d.employee || 'N/A');
-      if (!map[k]) map[k] = { name: k, billable: 0, available: 0 };
-      map[k].billable  += (d.billableHours  || 0);
-      map[k].available += (d.availableHours || 0);
-    });
-    let r = Object.values(map).map(item => ({
-      name: item.name,
-      utilPercent: item.available > 0 ? Number(((item.billable / item.available) * 100).toFixed(1)) : 0,
+    let r = summarizeBy(data.filter(isBillableTeam), CHART_KEYS[chartView]).map(g => ({
+      name: g.name,
+      utilPercent: g.util === null ? 0 : Number(g.util.toFixed(1)),
     }));
     if (chartView === 'month') r.sort((a, b) => a.name.localeCompare(b.name));
     else r.sort((a, b) => b.utilPercent - a.utilPercent);
@@ -60,7 +34,7 @@ const DashboardView = ({ data }) => {
   }, [data, chartView]);
 
   const nbBreakdown = useMemo(() => NB_CATEGORIES
-    .map((c, i) => ({ ...c, value: data.reduce((s, d) => s + (d[c.key] || 0), 0), color: NB_COLORS[i] }))
+    .map((c, i) => ({ ...c, value: sumOf(data, c.key), color: NB_COLORS[i] }))
     .filter(c => c.value > 0)
     .sort((a, b) => b.value - a.value), [data]);
 

@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react';
 import { Users, ChevronRight } from 'lucide-react';
 import { FilterControl } from '../components/common';
 import { ProjectHeader, ProjectRow } from '../components/ProjectRow';
+import { HEALTH_COLOR } from '../lib/projects';
+import { todayStr, fmtUsd } from '../lib/format';
 
 const HealthCount = ({ count, color }) => count > 0 && (
   <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -18,7 +20,7 @@ const ProjectsByManagerView = ({ data, onOpenProject }) => {
   const [filterPhase,  setFilterPhase]  = useState('All');
   const [search,       setSearch]       = useState('');
   const [expanded,     setExpanded]     = useState({});
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayStr();
 
   const allPhases = useMemo(() => [...new Set(data.map(p => p.currentPhase).filter(Boolean))].sort(), [data]);
   const allStates = useMemo(() => [...new Set(data.map(p => p.projectState).filter(Boolean))].sort(), [data]);
@@ -109,9 +111,9 @@ const ProjectsByManagerView = ({ data, onOpenProject }) => {
                 <ChevronRight size={14} style={{ color: 'var(--text-3)', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }} />
                 <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.manager}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                  <HealthCount count={g.red}    color="#F87171" />
-                  <HealthCount count={g.yellow} color="#FFB800" />
-                  <HealthCount count={g.green}  color="#00bcff" />
+                  <HealthCount count={g.red}    color={HEALTH_COLOR.Red} />
+                  <HealthCount count={g.yellow} color={HEALTH_COLOR.Yellow} />
+                  <HealthCount count={g.green}  color={HEALTH_COLOR.Green} />
                 </div>
                 <div style={{ width: 1, height: 16, background: 'var(--border)', flexShrink: 0 }} />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
@@ -121,7 +123,7 @@ const ProjectsByManagerView = ({ data, onOpenProject }) => {
                   </div>
                   {g.value > 0 && (
                     <div style={{ textAlign: 'right' }}>
-                      <div className="font-data" style={{ fontSize: 13, fontWeight: 700, color: '#A78BFA' }}>${g.value.toLocaleString('en-US', { maximumFractionDigits: 0 })}</div>
+                      <div className="font-data" style={{ fontSize: 13, fontWeight: 700, color: '#A78BFA' }}>{fmtUsd(g.value)}</div>
                       <div style={smallCaps}>value</div>
                     </div>
                   )}
