@@ -1,8 +1,11 @@
 import { useState, useMemo } from 'react';
 import { AlertCircle, Earth } from 'lucide-react';
-import { REGION_COLORS, semaphore, fiscalYear, fiscalQuarter, QUARTER_MONTHS } from '../lib/constants';
+import { REGION_COLORS, fiscalYear, fiscalQuarter, QUARTER_MONTHS } from '../lib/constants';
 import { EmptyState } from '../components/common';
-import { isBillableTeam, summarize, summarizeBy } from '../lib/utilization';
+import {
+  isBillableTeam, summarize, summarizeBy, utilColor, attainmentColor, targetUtil,
+  ATTAINMENT_OK, ATTAINMENT_WARN, COLOR_OK, COLOR_WARN, COLOR_BAD,
+} from '../lib/utilization';
 
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
 const regionOf = d => d.region || 'N/A';
@@ -14,7 +17,7 @@ const RegionView = ({ data }) => {
   const billableTeam = useMemo(() => data.filter(isBillableTeam), [data]);
 
   const regionList = useMemo(() => summarizeBy(billableTeam, regionOf)
-    .map(r => ({ ...r, util: r.util ?? 0, attainment: r.attainment ?? 0 }))
+    .map(r => ({ ...r, color: utilColor(r), target: targetUtil(r), util: r.util ?? 0, attainment: r.attainment ?? 0 }))
     .sort((a, b) => b.util - a.util), [billableTeam]);
 
   const fiscalYears = useMemo(
@@ -97,14 +100,16 @@ const RegionView = ({ data }) => {
                     </div>
                     <div>
                       <h4 style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-1)', margin: 0, letterSpacing: '-0.01em' }}>{region.name}</h4>
-                      <p style={{ fontSize: 11, color: 'var(--text-3)', margin: 0, fontWeight: 500 }}>{region.headcount} employees</p>
+                      <p style={{ fontSize: 11, color: 'var(--text-3)', margin: 0, fontWeight: 500 }}>
+                        {region.headcount} employees{region.target ? ` · target ${region.target.toFixed(0)}%` : ''}
+                      </p>
                     </div>
                   </div>
-                  <span className="font-data" style={{ fontSize: 26, fontWeight: 700, color: semaphore(pct), letterSpacing: '-0.03em' }}>{pct.toFixed(1)}%</span>
+                  <span className="font-data" style={{ fontSize: 26, fontWeight: 700, color: region.color, letterSpacing: '-0.03em' }}>{pct.toFixed(1)}%</span>
                 </div>
                 <div style={{ height: 4, background: '#F0EEE9', borderRadius: 4, overflow: 'hidden', marginBottom: 14 }}>
-                  <div className={pct >= 75 ? 'bar-glow' : ''} style={{
-                    height: '100%', width: `${Math.min(pct, 100)}%`, background: semaphore(pct), borderRadius: 4,
+                  <div className={region.attainment >= ATTAINMENT_OK ? 'bar-glow' : ''} style={{
+                    height: '100%', width: `${Math.min(pct, 100)}%`, background: region.color, borderRadius: 4,
                     transition: 'width 0.8s cubic-bezier(0.16,1,0.3,1)',
                   }} />
                 </div>
@@ -112,11 +117,11 @@ const RegionView = ({ data }) => {
                   {[
                     { label: 'Billable',   value: region.billable.toFixed(0) + 'h' },
                     { label: 'Non-Bill',   value: Math.max(0, region.total - region.billable).toFixed(0) + 'h' },
-                    { label: 'Attainment', value: region.attainment.toFixed(1) + '%' },
+                    { label: 'Attainment', value: region.attainment.toFixed(1) + '%', color: attainmentColor(region.attainment) },
                   ].map((s, j) => (
                     <div key={j} style={{ background: '#F8F7F4', borderRadius: 8, padding: '8px', textAlign: 'center' }}>
                       <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 3px' }}>{s.label}</p>
-                      <p className="font-data" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)', margin: 0 }}>{s.value}</p>
+                      <p className="font-data" style={{ fontSize: 13, fontWeight: 700, color: s.color || 'var(--text-1)', margin: 0 }}>{s.value}</p>
                     </div>
                   ))}
                 </div>
@@ -129,7 +134,7 @@ const RegionView = ({ data }) => {
           <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>Utilization % by Region — FY{selectedFY}</span>
             <div style={{ display: 'flex', gap: 14, fontSize: 11, color: 'var(--text-3)' }}>
-              {[['#F87171', '< 50%'], ['#FFB800', '50–74%'], ['#00bcff', '≥ 75%']].map(([c, lbl]) => (
+              {[[COLOR_BAD, `< ${ATTAINMENT_WARN}% of target`], [COLOR_WARN, `${ATTAINMENT_WARN}–${ATTAINMENT_OK - 1}% of target`], [COLOR_OK, 'On target']].map(([c, lbl]) => (
                 <span key={lbl} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <span style={{ width: 8, height: 8, borderRadius: 2, background: c, display: 'inline-block' }} />{lbl}
                 </span>
@@ -169,9 +174,9 @@ const RegionView = ({ data }) => {
                           <td key={q} style={{ padding: '12px 16px', textAlign: 'center', background: isFY ? 'rgba(0,188,255,0.04)' : undefined }}>
                             {util != null ? (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                                <span className="font-data" style={{ fontSize: isFY ? 15 : 13, fontWeight: isFY ? 800 : 700, color: semaphore(util) }}>{util.toFixed(1)}%</span>
+                                <span className="font-data" style={{ fontSize: isFY ? 15 : 13, fontWeight: isFY ? 800 : 700, color: utilColor(cell) }}>{util.toFixed(1)}%</span>
                                 <div style={{ width: 44, height: 3, background: '#EEF0F5', borderRadius: 2, overflow: 'hidden' }}>
-                                  <div style={{ height: '100%', width: `${Math.min(util, 100)}%`, background: semaphore(util), borderRadius: 2 }} />
+                                  <div style={{ height: '100%', width: `${Math.min(util, 100)}%`, background: utilColor(cell), borderRadius: 2 }} />
                                 </div>
                                 {isFY && cell.available > 0 && (
                                   <span style={{ fontSize: 9, color: 'var(--text-3)', fontWeight: 500 }}>{cell.billable.toFixed(0)}h / {cell.available.toFixed(0)}h</span>
@@ -191,7 +196,7 @@ const RegionView = ({ data }) => {
           </div>
           <div style={{ padding: '10px 20px', borderTop: '1px solid var(--border)', background: '#F8F9FC' }}>
             <p style={{ fontSize: 11, color: 'var(--text-3)', margin: 0 }}>
-              US Fiscal Year (Jul–Jun) · Q1 Jul–Sep · Q2 Oct–Dec · Q3 Jan–Mar · Q4 Apr–Jun · Util% = Billable ÷ Available
+              US Fiscal Year (Jul–Jun) · Q1 Jul–Sep · Q2 Oct–Dec · Q3 Jan–Mar · Q4 Apr–Jun · Util% = Billable ÷ Available · Colours compare with each person's own utilization target
             </p>
           </div>
         </div>

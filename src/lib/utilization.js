@@ -37,6 +37,30 @@ export const summarize = (rows) => {
   return { billable, available, target, total, headcount: people.size, util: ratio(billable, available), attainment: ratio(billable, target) };
 };
 
+// Colours. Attainment = billable ÷ target, so 100% means "on target" whatever
+// that person's target is (75% for most, 30–65% for some roles).
+export const ATTAINMENT_OK = 100;
+export const ATTAINMENT_WARN = 85;
+export const COLOR_OK = '#00bcff', COLOR_WARN = '#FFB800', COLOR_BAD = '#F87171', COLOR_NONE = '#9CA3AF';
+
+export const attainmentColor = (pct) => (
+  pct == null ? COLOR_NONE : pct >= ATTAINMENT_OK ? COLOR_OK : pct >= ATTAINMENT_WARN ? COLOR_WARN : COLOR_BAD
+);
+
+// Without a target in the file, fall back to the general 75% utilization goal.
+const DEFAULT_TARGET = 75;
+
+// Utilization is judged against the group's own target: target hours ÷ available
+// hours, i.e. the personal targets weighted by hours. For one person it is their target.
+export const targetUtil = (s) => (s.target > 0 && s.available > 0 ? (s.target / s.available) * 100 : null);
+
+export const utilColor = (s) => {
+  if (s.util == null) return COLOR_NONE;
+  return attainmentColor(s.attainment ?? (s.util / DEFAULT_TARGET) * 100);
+};
+
+export const isOver100 = (s) => s.util != null && s.util > 100;
+
 // One summary per group, in first-seen order. Each keeps its entries in `items`.
 export const summarizeBy = (rows, keyOf) => {
   const groups = new Map();

@@ -3,9 +3,9 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie,
 } from 'recharts';
 import { UserCheck, Clock, Activity, Target, CheckCircle2, AlertCircle } from 'lucide-react';
-import { REGION_COLORS, NB_COLORS, semaphore } from '../lib/constants';
+import { REGION_COLORS, NB_COLORS } from '../lib/constants';
 import { EmptyState } from '../components/common';
-import { NB_CATEGORIES, isBillableTeam, summarize, summarizeBy, sumOf } from '../lib/utilization';
+import { NB_CATEGORIES, isBillableTeam, summarize, summarizeBy, sumOf, utilColor, attainmentColor, targetUtil, isOver100 } from '../lib/utilization';
 
 const CHART_KEYS = {
   month:    d => d.month    || 'N/A',
@@ -18,14 +18,21 @@ const DashboardView = ({ data }) => {
 
   const stats = useMemo(() => {
     const s = summarize(data);
+    // People over 100% in a given month (billed more than their available hours).
+    const over100 = data.filter(d => isBillableTeam(d) && isOver100(summarize([d]))).length;
+    const months = new Set(data.map(d => d.month)).size;
     // Non-billable hours include the Non Billable Team, unlike the percentages.
-    return { ...s, nonBill: sumOf(data, 'nonBillableHours'), util: s.util ?? 0, attainment: s.attainment ?? 0 };
+    return {
+      ...s, over100, months, nonBill: sumOf(data, 'nonBillableHours'),
+      utilColor: utilColor(s), targetUtil: targetUtil(s), util: s.util ?? 0, attainment: s.attainment ?? 0,
+    };
   }, [data]);
 
   const chartData = useMemo(() => {
     let r = summarizeBy(data.filter(isBillableTeam), CHART_KEYS[chartView]).map(g => ({
       name: g.name,
       utilPercent: g.util === null ? 0 : Number(g.util.toFixed(1)),
+      color: utilColor(g),
     }));
     if (chartView === 'month') r.sort((a, b) => a.name.localeCompare(b.name));
     else r.sort((a, b) => b.utilPercent - a.utilPercent);
@@ -43,8 +50,10 @@ const DashboardView = ({ data }) => {
   const kpis = [
     { label: 'Headcount',    value: stats.headcount,             unit: '',  icon: <UserCheck size={16} />,    accent: '#00bcff' },
     { label: 'Logged Hours', value: stats.total.toFixed(0),      unit: 'h', icon: <Clock size={16} />,        accent: '#6B7280' },
-    { label: 'Utilization',  value: stats.util.toFixed(1),       unit: '%', icon: <Activity size={16} />,     accent: semaphore(stats.util) },
-    { label: 'Attainment',   value: stats.attainment.toFixed(1), unit: '%', icon: <Target size={16} />,       accent: semaphore(stats.attainment) },
+    { label: 'Utilization',  value: stats.util.toFixed(1),       unit: '%', icon: <Activity size={16} />,     accent: stats.utilColor,
+      note: stats.targetUtil ? `Target ${stats.targetUtil.toFixed(1)}%` : null },
+    { label: 'Attainment',   value: stats.attainment.toFixed(1), unit: '%', icon: <Target size={16} />,       accent: attainmentColor(stats.attainment),
+      note: stats.over100 ? `${stats.over100} ${stats.months > 1 ? 'person-months' : 'people'} over 100% util.` : 'Billable ÷ target' },
     { label: 'Billable',     value: stats.billable.toFixed(0),   unit: 'h', icon: <CheckCircle2 size={16} />, accent: '#00bcff' },
     { label: 'Non-Billable', value: stats.nonBill.toFixed(0),    unit: 'h', icon: <AlertCircle size={16} />,  accent: '#FFB800' },
   ];
@@ -69,6 +78,7 @@ const DashboardView = ({ data }) => {
               <span className="font-data" style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: 'var(--text-1)', letterSpacing: '-0.02em' }}>{kpi.value}</span>
               <span className="font-data" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-3)' }}>{kpi.unit}</span>
             </div>
+            {kpi.note && <span style={{ fontSize: 10, fontWeight: 600, color: kpi.accent, marginTop: -6 }}>{kpi.note}</span>}
           </div>
         ))}
       </div>
@@ -111,7 +121,7 @@ const DashboardView = ({ data }) => {
                   formatter={v => [`${v}%`, 'Utilization']} />
                 <Bar dataKey="utilPercent" radius={[4,4,0,0]} barSize={chartView === 'employee' ? 18 : 36}>
                   {chartData.map((entry, i) => (
-                    <Cell key={i} fill={chartView === 'region' ? (REGION_COLORS[entry.name] || '#6B7280') : semaphore(entry.utilPercent)} />
+                    <Cell key={i} fill={chartView === 'region' ? (REGION_COLORS[entry.name] || '#6B7280') : entry.color} />
                   ))}
                 </Bar>
               </BarChart>
@@ -153,7 +163,7 @@ const DashboardView = ({ data }) => {
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
             {[
               { label: 'Target',     value: `${stats.target.toFixed(0)}h` },
-              { label: 'Attainment', value: `${stats.attainment.toFixed(1)}%`, color: semaphore(stats.attainment) },
+              { label: 'Attainment', value: `${stats.attainment.toFixed(1)}%`, color: attainmentColor(stats.attainment) },
             ].map((row, i) => (
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>{row.label}</span>

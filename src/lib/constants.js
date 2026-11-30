@@ -10,9 +10,6 @@ export const REGION_COLORS = {
 
 export const NB_COLORS = ['#00bcff','#FFB800','#A78BFA','#FB923C','#F472B6','#38BDF8','#4ADE80','#F87171','#FBBF24','#818CF8','#6B7280'];
 
-export const semaphore = (pct) =>
-  pct >= 75 ? '#00bcff' : pct >= 50 ? '#FFB800' : '#F87171';
-
 // Sovos fiscal year starts in July: 2025-07 belongs to FY26.
 export const fiscalYear = (month) => {
   if (!month) return null;

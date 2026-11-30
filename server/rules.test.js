@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { projectAlerts, isOverdue, overdueDays, isOutOfHours, hoursUsedPct, hoursColor } from '../src/lib/projects.js';
 import { todayStr, dayDiff } from '../src/lib/format.js';
-import { summarize, summarizeBy } from '../src/lib/utilization.js';
+import { summarize, summarizeBy, utilColor, attainmentColor, targetUtil, isOver100, COLOR_OK, COLOR_WARN, COLOR_BAD } from '../src/lib/utilization.js';
 
 const today = '2026-11-30';
 
@@ -72,6 +72,24 @@ test('utilization is null, not 0, when there is nothing to divide by', () => {
   assert.equal(s.util, null);
   assert.equal(s.attainment, null);
   assert.equal(s.headcount, 0);
+});
+
+test('attainment is judged against 100%, not against 75%', () => {
+  assert.equal(attainmentColor(76), COLOR_BAD);
+  assert.equal(attainmentColor(90), COLOR_WARN);
+  assert.equal(attainmentColor(100), COLOR_OK);
+});
+
+test('utilization colour follows each person\'s own target', () => {
+  // A 30%-target role at 35% is on target; a 75%-target consultant at 70% is not.
+  const lowTarget = summarize([{ employee: 'x', billableHours: 56, availableHours: 160, targetHours: 48 }]);
+  const normal = summarize([{ employee: 'y', billableHours: 112, availableHours: 160, targetHours: 120 }]);
+  assert.equal(Math.round(targetUtil(lowTarget)), 30);
+  assert.equal(utilColor(lowTarget), COLOR_OK);
+  assert.equal(utilColor(normal), COLOR_WARN);
+  // No target in the file: fall back to 75%.
+  assert.equal(utilColor(summarize([{ employee: 'z', billableHours: 120, availableHours: 160 }])), COLOR_OK);
+  assert.equal(isOver100(summarize([{ employee: 'w', billableHours: 170, availableHours: 160 }])), true);
 });
 
 test('summarizeBy groups and keeps the entries of each group', () => {

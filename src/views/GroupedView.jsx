@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { Briefcase } from 'lucide-react';
-import { REGION_COLORS, NB_COLORS, semaphore } from '../lib/constants';
+import { REGION_COLORS, NB_COLORS } from '../lib/constants';
 import { EmptyState } from '../components/common';
-import { NB_CATEGORIES, summarizeBy, sumOf } from '../lib/utilization';
+import { NB_CATEGORIES, summarizeBy, sumOf, utilColor, attainmentColor, targetUtil, isOver100, ATTAINMENT_OK } from '../lib/utilization';
 
 const GroupedView = ({ data, groupKey, showDetail = false }) => {
   const sorted = useMemo(() => summarizeBy(data, d => d[groupKey] || 'N/A').map(g => {
@@ -25,7 +25,8 @@ const GroupedView = ({ data, groupKey, showDetail = false }) => {
         const util       = item.util ?? 0;
         const attainment = item.attainment ?? 0;
         const color      = REGION_COLORS[item.region] || '#6B7280';
-        const barColor   = semaphore(util);
+        const barColor   = utilColor(item);
+        const target     = targetUtil(item);
         const nbTop      = item.nbTop;
 
         return (
@@ -50,6 +51,9 @@ const GroupedView = ({ data, groupKey, showDetail = false }) => {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
                 <span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: color, padding: '2px 8px', borderRadius: 20 }}>{item.region}</span>
+                {isOver100(item) && (
+                  <span title="Billed more hours than available" style={{ fontSize: 9, fontWeight: 700, color: '#7C3AED', background: 'rgba(124,58,237,0.10)', padding: '2px 7px', borderRadius: 20, letterSpacing: '0.04em' }}>OVER 100%</span>
+                )}
                 {item.isNonBillableTeam && (
                   <span style={{ fontSize: 9, fontWeight: 700, color: '#FB923C', background: 'rgba(251,146,60,0.12)', padding: '2px 7px', borderRadius: 20, letterSpacing: '0.04em' }}>NON-BILL TEAM</span>
                 )}
@@ -63,15 +67,17 @@ const GroupedView = ({ data, groupKey, showDetail = false }) => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 8 }}>
                 <div>
                   <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 2px' }}>Attainment</p>
-                  <p className="font-data" style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)', margin: 0 }}>{attainment.toFixed(1)}%</p>
+                  <p className="font-data" style={{ fontSize: 16, fontWeight: 700, color: attainmentColor(item.attainment), margin: 0 }}>{attainment.toFixed(1)}%</p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 2px' }}>Utilization</p>
+                  <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 2px' }}>
+                    Utilization{target ? ` · target ${target.toFixed(0)}%` : ''}
+                  </p>
                   <p className="font-data" style={{ fontSize: 32, fontWeight: 700, lineHeight: 1, color: barColor, margin: 0, letterSpacing: '-0.03em' }}>{util.toFixed(1)}%</p>
                 </div>
               </div>
               <div style={{ height: 4, background: '#F0EEE9', borderRadius: 4, overflow: 'hidden' }}>
-                <div className={util >= 75 ? 'bar-glow' : ''} style={{
+                <div className={item.attainment >= ATTAINMENT_OK ? 'bar-glow' : ''} style={{
                   height: '100%', width: `${Math.min(util, 100)}%`, background: barColor, borderRadius: 4,
                   transition: 'width 0.8s cubic-bezier(0.16,1,0.3,1)',
                 }} />
