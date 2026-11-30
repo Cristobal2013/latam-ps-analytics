@@ -1,10 +1,13 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, History,
 } from 'lucide-react';
 import { api } from './lib/api';
+import { todayStr } from './lib/projects';
 import { FilterControl } from './components/common';
+import ProjectDetail from './components/ProjectDetail';
+import ProjectChangesView from './views/ProjectChangesView';
 import LoginView from './views/LoginView';
 import DashboardView from './views/DashboardView';
 import UploadView from './views/UploadView';
@@ -32,6 +35,7 @@ const UTILIZATION_TABS = [
 const PROJECT_TABS = [
   { key: 'overview',  icon: <LayoutDashboard size={15} />, label: 'Overview' },
   { key: 'bymanager', icon: <Users size={15} />,           label: 'By Manager' },
+  { key: 'changes',   icon: <History size={15} />,         label: 'Changes' },
   { key: 'upload',    icon: <Upload size={15} />,          label: 'Upload Projects' },
 ];
 
@@ -68,6 +72,9 @@ const App = () => {
   const [projectTab,    setProjectTab]    = useState('overview');
   const [hoursData,     setHoursData]     = useState([]);
   const [projectsData,  setProjectsData]  = useState([]);
+  const [projectHistory, setProjectHistory] = useState([]);
+  const [openProject,   setOpenProject]   = useState(null);
+  const closeProject = useCallback(() => setOpenProject(null), []);
   const [sidebarPinned, setSidebarPinned] = useState(readPinned);
   const [sidebarHover,  setSidebarHover]  = useState(false);
   const sidebarOpen = sidebarPinned || sidebarHover;
@@ -89,7 +96,12 @@ const App = () => {
   }, []);
 
   const loadHours    = useCallback(() => api.getDocs('ps_entries_v2').then(setHoursData), []);
-  const loadProjects = useCallback(() => api.getDocs('ps_projects_v1').then(setProjectsData), []);
+  // History is secondary: if it fails, the rest of the app still loads.
+  const loadHistory  = useCallback(() => api.getProjectHistory().then(setProjectHistory).catch(err => console.error(err)), []);
+  const loadProjects = useCallback(
+    () => Promise.all([api.getDocs('ps_projects_v1').then(setProjectsData), loadHistory()]),
+    [loadHistory],
+  );
 
   useEffect(() => {
     if (!authenticated) return;
@@ -267,8 +279,9 @@ const App = () => {
             )}
             {mode === 'projects' && (
               <>
-                {projectTab === 'overview'  && <ProjectsOverview data={projectsData} />}
-                {projectTab === 'bymanager' && <ProjectsByManagerView data={projectsData} />}
+                {projectTab === 'overview'  && <ProjectsOverview data={projectsData} onOpenProject={setOpenProject} />}
+                {projectTab === 'bymanager' && <ProjectsByManagerView data={projectsData} onOpenProject={setOpenProject} />}
+                {projectTab === 'changes'   && <ProjectChangesView data={projectsData} history={projectHistory} onOpenProject={setOpenProject} />}
                 {projectTab === 'upload'    && <UploadProjectsView setActiveTab={setProjectTab} onUploaded={loadProjects} />}
               </>
             )}
@@ -276,6 +289,8 @@ const App = () => {
           </div>
         </div>
       </main>
+
+      {openProject && <ProjectDetail project={openProject} history={projectHistory} today={todayStr()} onClose={closeProject} />}
     </div>
   );
 };

@@ -101,7 +101,7 @@ const UploadProjectsView = ({ setActiveTab, onUploaded }) => {
       setStatus({ type: 'success', text: `Done! ${docs.size} projects uploaded.` });
       setFile(null);
       await onUploaded?.();
-      setTimeout(() => setActiveTab('overview'), 1500);
+      setTimeout(() => setActiveTab('changes'), 1500);
     } catch (err) {
       console.error(err);
       setStatus({ type: 'error', text: err.message });

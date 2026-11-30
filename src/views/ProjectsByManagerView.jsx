@@ -12,7 +12,7 @@ const HealthCount = ({ count, color }) => count > 0 && (
 
 const smallCaps = { fontSize: 9, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' };
 
-const ProjectsByManagerView = ({ data }) => {
+const ProjectsByManagerView = ({ data, onOpenProject }) => {
   const [filterHealth, setFilterHealth] = useState('All');
   const [filterState,  setFilterState]  = useState('All');
   const [filterPhase,  setFilterPhase]  = useState('All');
@@ -130,7 +130,7 @@ const ProjectsByManagerView = ({ data }) => {
               {open && (
                 <div style={{ overflowX: 'auto' }}>
                   <ProjectHeader valueLabel="Value" padding="7px 20px" background="#FAFAF8" />
-                  {g.projects.map(p => <ProjectRow key={p.id} p={p} today={today} nested />)}
+                  {g.projects.map(p => <ProjectRow key={p.id} p={p} today={today} nested onOpen={onOpenProject} />)}
                 </div>
               )}
             </div>

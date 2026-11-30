@@ -7,6 +7,36 @@ export const PHASE_COLOR = {
   'Pending Support Transition': '#6B7280',
 };
 
+export const todayStr = () => new Date().toISOString().split('T')[0];
+
+const dayDiff = (from, to) => Math.round((new Date(to) - new Date(from)) / 864e5);
+
+// Reasons a project needs attention, most serious first.
+export const projectAlerts = (p, today) => {
+  const alerts = [];
+  const active = p.projectState === 'Active';
+  const live = !!p.finalGoLiveDate;
+  const overdueDays = active && !live && p.targetGoLiveDate && p.targetGoLiveDate < today ? dayDiff(p.targetGoLiveDate, today) : 0;
+  const pctUsed = p.budgetedHours > 0 ? ((p.budgetedHours - (p.contractedHoursRem || 0)) / p.budgetedHours) * 100 : null;
+
+  if (p.isEscalated) alerts.push({ level: 'red', text: 'Escalated' });
+  if (overdueDays) alerts.push({ level: overdueDays > 90 ? 'red' : 'amber', text: `Go-live overdue by ${overdueDays} days (target ${p.targetGoLiveDate})` });
+  if (overdueDays && p.health === 'Green') alerts.push({ level: 'amber', text: 'Health is Green but the go-live date has passed' });
+  if (pctUsed !== null && pctUsed >= 90 && !live && p.projectState !== 'Closed') {
+    alerts.push({ level: pctUsed >= 100 ? 'red' : 'amber', text: `${Math.round(pctUsed)}% of budgeted hours used and not live yet` });
+  }
+  if (p.projectState === 'On Hold') {
+    if (p.resumeDate && p.resumeDate < today) alerts.push({ level: 'amber', text: `On hold: estimated resume date ${p.resumeDate} has passed` });
+    else if (!p.resumeDate) alerts.push({ level: 'amber', text: 'On hold without an estimated resume date' });
+  }
+  if (p.mandateDueDate && !live && dayDiff(today, p.mandateDueDate) <= 30) {
+    const d = dayDiff(today, p.mandateDueDate);
+    alerts.push({ level: d < 0 ? 'red' : 'amber', text: d < 0 ? `Mandate due date passed ${-d} days ago` : `Mandate due in ${d} days` });
+  }
+  if (active && !live && !p.targetGoLiveDate) alerts.push({ level: 'amber', text: 'No target go-live date in Salesforce' });
+  return alerts;
+};
+
 // Returns YYYY-MM-DD. Accepts Excel serial numbers, ISO dates and the
 // M/D/YYYY text that the Salesforce export writes.
 export const excelDateToStr = (v) => {

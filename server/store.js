@@ -60,6 +60,18 @@ export const createPgStore = (connectionString) => {
       }
     },
 
+    async putDoc(collection, id, data) {
+      await pool.query(
+        `INSERT INTO docs (collection, id, data) VALUES ($1, $2, $3)
+         ON CONFLICT (collection, id) DO UPDATE SET data = EXCLUDED.data`,
+        [collection, id, JSON.stringify(data)],
+      );
+    },
+
+    async deleteDocs(collection, ids) {
+      await pool.query('DELETE FROM docs WHERE collection = $1 AND id = ANY($2)', [collection, ids]);
+    },
+
     async close() {
       await pool.end();
     },
@@ -85,6 +97,8 @@ export const createMemoryStore = () => {
       }
       docs.forEach(d => c.set(d.id, d.data));
     },
+    async putDoc(collection, id, d) { col(collection).set(id, d); },
+    async deleteDocs(collection, ids) { ids.forEach(id => col(collection).delete(id)); },
     async close() {},
   };
 };
