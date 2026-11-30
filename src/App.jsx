@@ -299,7 +299,7 @@ const App = () => {
             {mode === 'utilization' && (
               <>
                 {activeTab === 'dashboard' && <DashboardView data={filteredData} />}
-                {activeTab === 'upload' && isAdmin && <UploadView setActiveTab={setActiveTab} onUploaded={loadHours} />}
+                {activeTab === 'upload' && isAdmin && <UploadView existing={hoursData} setActiveTab={setActiveTab} onUploaded={loadHours} />}
                 {activeTab === 'regions'   && <RegionView data={filteredData} />}
                 {activeTab === 'managers'  && <GroupedView data={filteredData} groupKey="manager" />}
                 {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail />}
@@ -310,7 +310,7 @@ const App = () => {
                 {projectTab === 'overview'  && <ProjectsOverview data={projectsData} onOpenProject={setOpenProject} />}
                 {projectTab === 'bymanager' && <ProjectsByManagerView data={projectsData} onOpenProject={setOpenProject} />}
                 {projectTab === 'changes'   && <ProjectChangesView data={projectsData} history={projectHistory} onOpenProject={setOpenProject} />}
-                {projectTab === 'upload' && isAdmin && <UploadProjectsView setActiveTab={setProjectTab} onUploaded={loadProjects} />}
+                {projectTab === 'upload' && isAdmin && <UploadProjectsView existing={projectsData} setActiveTab={setProjectTab} onUploaded={loadProjects} />}
               </>
             )}
             {mode === 'ai' && <AiAssistantView />}
