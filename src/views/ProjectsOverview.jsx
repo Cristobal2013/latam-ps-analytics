@@ -3,9 +3,9 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie,
 } from 'recharts';
 import { FolderKanban, CheckCircle2, Clock, AlertCircle, TrendingUp, Target, Activity, UserCheck } from 'lucide-react';
-import { FilterControl, MultiSelect } from '../components/common';
+import { FilterControl, MultiSelect, SearchBox } from '../components/common';
 import { ProjectHeader, ProjectRow } from '../components/ProjectRow';
-import { HEALTH_COLOR, isOutOfHours as isNoHours, isOverdue, hoursColor } from '../lib/projects';
+import { HEALTH_COLOR, isOutOfHours as isNoHours, isOverdue, hoursColor, uniqueSorted, matchesSearch } from '../lib/projects';
 import { todayStr, fmtUsd as usd } from '../lib/format';
 
 const ProjectsOverview = ({ data, onOpenProject }) => {
@@ -33,13 +33,7 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
     }
     if (filterNoHours && !isNoHours(p)) return false;
     if (filterOverdue && !isOverdue(p, today)) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (!p.accountName?.toLowerCase().includes(q) &&
-          !p.projectName?.toLowerCase().includes(q) &&
-          !p.projectId?.toLowerCase().includes(q)) return false;
-    }
-    return true;
+    return matchesSearch(p, search);
   }), [data, filterHealth, filterState, filterManagers, filterOwner, filterBillable, filterEscalated, filterNoHours, filterOverdue, search, today]);
 
   const total        = filtered.length;
@@ -73,13 +67,12 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
     { key: 'overdue',   label: 'Overdue',   value: overdue,     color: '#FB923C', icon: <AlertCircle size={15} />,  active: filterOverdue,             onClick: pick(() => setFilterOverdue(true)) },
   ];
 
-  const allPhases   = useMemo(() => [...new Set(data.map(p => p.currentPhase).filter(Boolean))].sort(), [data]);
-  const allStates   = useMemo(() => [...new Set(data.map(p => p.projectState).filter(Boolean))].sort(), [data]);
-  const allManagers = useMemo(() => [...new Set(data.map(p => p.projectOwnerManager).filter(Boolean))].sort(), [data]);
-  const allOwners   = useMemo(() => {
-    const base = filterManagers.length === 0 ? data : data.filter(p => filterManagers.includes(p.projectOwnerManager));
-    return [...new Set(base.map(p => p.projectOwner).filter(Boolean))].sort();
-  }, [data, filterManagers]);
+  const allPhases   = useMemo(() => uniqueSorted(data, 'currentPhase'), [data]);
+  const allStates   = useMemo(() => uniqueSorted(data, 'projectState'), [data]);
+  const allManagers = useMemo(() => uniqueSorted(data, 'projectOwnerManager'), [data]);
+  const allOwners   = useMemo(() => uniqueSorted(
+    filterManagers.length === 0 ? data : data.filter(p => filterManagers.includes(p.projectOwnerManager)), 'projectOwner',
+  ), [data, filterManagers]);
 
   const phaseChartData = allPhases.map(ph => ({
     name: ph.length > 12 ? ph.slice(0, 12) + '…' : ph,
@@ -174,13 +167,7 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
         <MultiSelect label="Manager" selected={filterManagers} options={allManagers} onChange={v => { setFilterManagers(v); setFilterOwner('All'); }} />
         <FilterControl label="Owner" value={filterOwner} options={['All', ...allOwners]} onChange={setFilterOwner} />
         <FilterControl label="Billable" value={filterBillable} options={['All', 'Billable', 'Non-Billable']} onChange={setFilterBillable} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 }}>Search</label>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Account / Project ID…" style={{
-            fontFamily: 'Outfit, sans-serif', fontSize: 12, fontWeight: 500, color: 'var(--text-1)', background: 'var(--bg-card)',
-            border: '1px solid var(--border)', borderRadius: 8, padding: '7px 12px', outline: 'none', width: 200,
-          }} />
-        </div>
+        <SearchBox value={search} onChange={setSearch} placeholder="Account / Project ID…" />
       </div>
 
       <div className="split-260" style={{ gap: 20, marginBottom: 28 }}>

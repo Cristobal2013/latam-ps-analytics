@@ -1,8 +1,10 @@
 import { useState, useMemo } from 'react';
 import { Users, ChevronRight } from 'lucide-react';
-import { FilterControl } from '../components/common';
+import { FilterControl, SearchBox } from '../components/common';
 import { ProjectHeader, ProjectRow } from '../components/ProjectRow';
-import { HEALTH_COLOR } from '../lib/projects';
+import { HEALTH_COLOR, uniqueSorted, matchesSearch, SEARCH_FIELDS } from '../lib/projects';
+
+const MANAGER_SEARCH = [...SEARCH_FIELDS, 'projectOwnerManager'];
 import { todayStr, fmtUsd } from '../lib/format';
 
 const HealthCount = ({ count, color }) => count > 0 && (
@@ -22,21 +24,14 @@ const ProjectsByManagerView = ({ data, onOpenProject }) => {
   const [expanded,     setExpanded]     = useState({});
   const today = todayStr();
 
-  const allPhases = useMemo(() => [...new Set(data.map(p => p.currentPhase).filter(Boolean))].sort(), [data]);
-  const allStates = useMemo(() => [...new Set(data.map(p => p.projectState).filter(Boolean))].sort(), [data]);
+  const allPhases = useMemo(() => uniqueSorted(data, 'currentPhase'), [data]);
+  const allStates = useMemo(() => uniqueSorted(data, 'projectState'), [data]);
 
   const filtered = useMemo(() => data.filter(p => {
     if (filterHealth !== 'All' && p.health !== filterHealth) return false;
     if (filterState  !== 'All' && p.projectState !== filterState) return false;
     if (filterPhase  !== 'All' && p.currentPhase !== filterPhase) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (!p.accountName?.toLowerCase().includes(q) &&
-          !p.projectName?.toLowerCase().includes(q) &&
-          !p.projectId?.toLowerCase().includes(q) &&
-          !p.projectOwnerManager?.toLowerCase().includes(q)) return false;
-    }
-    return true;
+    return matchesSearch(p, search, MANAGER_SEARCH);
   }), [data, filterHealth, filterState, filterPhase, search]);
 
   const groups = useMemo(() => {
@@ -79,13 +74,7 @@ const ProjectsByManagerView = ({ data, onOpenProject }) => {
           <FilterControl label="Health" value={filterHealth} options={['All', 'Green', 'Yellow', 'Red']} onChange={setFilterHealth} />
           <FilterControl label="State"  value={filterState}  options={['All', ...allStates]} onChange={setFilterState} />
           <FilterControl label="Phase"  value={filterPhase}  options={['All', ...allPhases]} onChange={setFilterPhase} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <label style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 }}>Search</label>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Account / Manager…" style={{
-              fontFamily: 'Outfit, sans-serif', fontSize: 12, fontWeight: 500, color: 'var(--text-1)', background: 'var(--bg-card)',
-              border: '1px solid var(--border)', borderRadius: 8, padding: '7px 12px', outline: 'none', width: 180,
-            }} />
-          </div>
+          <SearchBox value={search} onChange={setSearch} placeholder="Account / Manager…" width={180} />
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <span className="font-data" style={{ fontSize: 10, color: 'var(--text-3)' }}>{groups.length} managers · {filtered.length} projects</span>

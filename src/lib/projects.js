@@ -32,6 +32,17 @@ export const isOverdue = (p, today) => overdueDays(p, today) > 0;
 // Same thresholds as the alerts: amber from 90% of the budget, red from 100%.
 export const hoursColor = (pct) => (pct >= 100 ? '#F87171' : pct >= 90 ? '#FFB800' : '#00bcff');
 
+// Distinct non-empty values of a field, sorted, for filter dropdowns.
+export const uniqueSorted = (projects, key) => [...new Set(projects.map(p => p[key]).filter(Boolean))].sort();
+
+// Case-insensitive text search over the given fields.
+export const SEARCH_FIELDS = ['accountName', 'projectName', 'projectId'];
+export const matchesSearch = (p, query, fields = SEARCH_FIELDS) => {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return fields.some(f => p[f]?.toLowerCase().includes(q));
+};
+
 // Reasons a project needs attention, most serious first.
 export const projectAlerts = (p, today) => {
   const alerts = [];

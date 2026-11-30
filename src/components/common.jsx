@@ -21,6 +21,16 @@ export const FilterControl = ({ label, value, options, onChange }) => (
   </div>
 );
 
+export const SearchBox = ({ value, onChange, placeholder, width = 200 }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <label style={filterLabel}>Search</label>
+    <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} aria-label="Search" style={{
+      fontFamily: 'Outfit, sans-serif', fontSize: 12, fontWeight: 500, color: 'var(--text-1)', background: 'var(--bg-card)',
+      border: '1px solid var(--border)', borderRadius: 8, padding: '7px 12px', outline: 'none', width,
+    }} />
+  </div>
+);
+
 // Dropdown with checkboxes; an empty selection means "All".
 export const MultiSelect = ({ label, selected, options, onChange }) => {
   const [open, setOpen] = useState(false);
