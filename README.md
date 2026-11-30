@@ -4,7 +4,7 @@ Dashboard de utilización y proyectos de Professional Services LATAM.
 
 - **Frontend:** React + Vite + Tailwind + Recharts (`src/`).
 - **Backend:** Express (`server/`). Sirve el frontend compilado, guarda los datos en PostgreSQL, valida la contraseña y llama a Gemini para el AI Assistant (la clave nunca llega al navegador).
-- **Datos:** tabla `docs` (colección, id, JSON). Colecciones: `ps_entries_v2` (horas por empleado y mes) y `ps_projects_v1` (proyectos de Salesforce).
+- **Datos:** tabla `docs` (colección, id, JSON). Colecciones: `ps_entries_v2` (horas por empleado y mes) y `ps_projects_v1` (proyectos de Salesforce). Antes de cada carga de proyectos, el servidor guarda el backlog anterior en `ps_projects_history` (máximo 52 fotos); la pestaña **Projects → Changes** compara contra ellas.
 
 ## Variables de entorno (Secrets en Replit)
 

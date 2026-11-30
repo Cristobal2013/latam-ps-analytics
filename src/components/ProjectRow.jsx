@@ -18,7 +18,7 @@ export const ProjectHeader = ({ valueLabel = 'Value (USD)', padding = '8px 20px'
 );
 
 // `nested` is the denser variant used inside the By Manager accordion.
-export const ProjectRow = ({ p, today, nested = false, isLast = false }) => {
+export const ProjectRow = ({ p, today, nested = false, isLast = false, onOpen }) => {
   const hrsUsed = p.budgetedHours - (p.contractedHoursRem || 0);
   const pct     = p.budgetedHours > 0 ? (hrsUsed / p.budgetedHours) * 100 : null;
   const goLive  = p.targetGoLiveDate;
@@ -30,7 +30,12 @@ export const ProjectRow = ({ p, today, nested = false, isLast = false }) => {
 
   return (
     <div
+      onClick={onOpen ? () => onOpen(p) : undefined}
+      onKeyDown={onOpen ? (e => { if (e.key === 'Enter') onOpen(p); }) : undefined}
+      role={onOpen ? 'button' : undefined}
+      tabIndex={onOpen ? 0 : undefined}
       style={{
+        cursor: onOpen ? 'pointer' : 'default',
         display: 'grid', gridTemplateColumns: ROW_COLUMNS, gap: 10, minWidth: ROW_MIN_WIDTH,
         padding: nested ? '9px 20px' : '10px 20px', alignItems: 'center', transition: 'background 0.1s',
         ...(nested ? { borderTop: '1px solid var(--border)' } : { borderBottom: isLast ? 'none' : '1px solid var(--border)' }),

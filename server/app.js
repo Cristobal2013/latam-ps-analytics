@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { buildDataContext, askGemini } from './assistant.js';
+import { snapshotProjects, listSnapshots } from './history.js';
 
 export const COLLECTIONS = ['ps_entries_v2', 'ps_projects_v1'];
 const COOKIE = 'ps_session';
@@ -107,9 +108,17 @@ export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir
       return res.status(400).json({ error: 'where only supports { month: "YYYY-MM" }' });
     }
     try {
+      if (req.params.name === 'ps_projects_v1') {
+        // History is a convenience: a failed snapshot must never block the upload.
+        await snapshotProjects(store, now()).catch(err => console.error('Project snapshot failed:', err));
+      }
       await store.replaceDocs(req.params.name, docs, where);
       res.json({ replaced: docs.length });
     } catch (err) { next(err); }
+  });
+
+  app.get('/api/projects/history', async (req, res, next) => {
+    try { res.json(await listSnapshots(store)); } catch (err) { next(err); }
   });
 
   app.post('/api/assistant', async (req, res) => {

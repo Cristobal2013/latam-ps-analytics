@@ -8,7 +8,7 @@ import { ProjectHeader, ProjectRow } from '../components/ProjectRow';
 
 const usd = (n) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
-const ProjectsOverview = ({ data }) => {
+const ProjectsOverview = ({ data, onOpenProject }) => {
   const [filterHealth,    setFilterHealth]    = useState('All');
   const [filterState,     setFilterState]     = useState('All');
   const [filterManagers,  setFilterManagers]  = useState([]);
@@ -239,7 +239,7 @@ const ProjectsOverview = ({ data }) => {
           {filtered.length === 0 ? (
             <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-3)', fontSize: 13, fontWeight: 600 }}>No projects match the filters</div>
           ) : filtered.slice(0, 250).map((p, i) => (
-            <ProjectRow key={p.id} p={p} today={today} isLast={i === filtered.length - 1} />
+            <ProjectRow key={p.id} p={p} today={today} isLast={i === filtered.length - 1} onOpen={onOpenProject} />
           ))}
         </div>
       </div>

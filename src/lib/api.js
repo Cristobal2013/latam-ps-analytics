@@ -25,5 +25,8 @@ export const api = {
   replaceDocs: (collection, docs, where) =>
     request(`/collections/${collection}/replace`, { method: 'POST', body: { docs, where } }),
 
+  // Earlier project backlogs, newest first: [{ id, takenAt, count, projects: { [id]: fields } }].
+  getProjectHistory: () => request('/projects/history'),
+
   askAssistant: (messages, context) => request('/assistant', { method: 'POST', body: { messages, context } }),
 };
