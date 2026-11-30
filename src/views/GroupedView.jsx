@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Briefcase } from 'lucide-react';
 import { REGION_COLORS, NB_COLORS } from '../lib/constants';
-import { EmptyState } from '../components/common';
+import { EmptyState, ExportButton } from '../components/common';
 import { NB_CATEGORIES, summarizeBy, sumOf, utilColor, attainmentColor, targetUtil, isOver100, ATTAINMENT_OK } from '../lib/utilization';
 
 const GroupedView = ({ data, groupKey, showDetail = false }) => {
@@ -19,7 +19,24 @@ const GroupedView = ({ data, groupKey, showDetail = false }) => {
 
   if (!sorted.length) return <EmptyState />;
 
+  const pct = (v) => (v == null ? '' : Number(v.toFixed(1)));
+  const exportColumns = [
+    [groupKey === 'employee' ? 'Employee' : 'Manager', g => g.name],
+    ['Region', g => g.region],
+    ...(groupKey === 'employee' ? [['Department', g => g.department], ['Non Billable Team', g => (g.isNonBillableTeam ? 'Yes' : 'No')]] : [['People', g => g.headcount]]),
+    ['Billable h', g => Math.round(g.billable)],
+    ['Available h', g => Math.round(g.available)],
+    ['Target h', g => Math.round(g.target)],
+    ['Utilization %', g => pct(g.util)],
+    ['Target util. %', g => pct(targetUtil(g))],
+    ['Attainment %', g => pct(g.attainment)],
+  ];
+
   return (
+    <>
+    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+      <ExportButton name={groupKey === 'employee' ? 'utilization-by-employee' : 'utilization-by-manager'} rows={sorted} columns={exportColumns} />
+    </div>
     <div className="animate-in card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 14 }}>
       {sorted.map((item, i) => {
         const util       = item.util ?? 0;
@@ -124,6 +141,7 @@ const GroupedView = ({ data, groupKey, showDetail = false }) => {
         );
       })}
     </div>
+    </>
   );
 };
 

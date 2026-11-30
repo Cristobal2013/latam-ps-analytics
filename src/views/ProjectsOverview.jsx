@@ -3,9 +3,9 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie,
 } from 'recharts';
 import { FolderKanban, CheckCircle2, Clock, AlertCircle, TrendingUp, Target, Activity, UserCheck } from 'lucide-react';
-import { FilterControl, MultiSelect, SearchBox } from '../components/common';
+import { FilterControl, MultiSelect, SearchBox, ExportButton } from '../components/common';
 import { ProjectHeader, ProjectRow } from '../components/ProjectRow';
-import { HEALTH_COLOR, isOutOfHours as isNoHours, isOverdue, hoursColor, uniqueSorted, matchesSearch } from '../lib/projects';
+import { HEALTH_COLOR, isOutOfHours as isNoHours, isOverdue, hoursColor, uniqueSorted, matchesSearch, PROJECT_EXPORT_COLUMNS } from '../lib/projects';
 import { todayStr, fmtUsd as usd } from '../lib/format';
 
 const ProjectsOverview = ({ data, onOpenProject }) => {
@@ -216,7 +216,10 @@ const ProjectsOverview = ({ data, onOpenProject }) => {
       <div style={{ background: 'var(--bg-card)', borderRadius: 16, border: '1px solid var(--border)', overflow: 'hidden' }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>Projects</span>
-          <span className="font-data" style={{ fontSize: 10, color: 'var(--text-3)' }}>{filtered.length} shown</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="font-data" style={{ fontSize: 10, color: 'var(--text-3)' }}>{filtered.length} shown</span>
+            <ExportButton name="projects" rows={filtered} columns={PROJECT_EXPORT_COLUMNS} />
+          </div>
         </div>
         <div style={{ maxHeight: 540, overflow: 'auto' }}>
           <ProjectHeader borderBottom="1px solid var(--border)" sticky />

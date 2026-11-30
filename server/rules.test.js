@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { projectAlerts, isOverdue, overdueDays, isOutOfHours, hoursUsedPct, hoursColor } from '../src/lib/projects.js';
+import { projectAlerts, isOverdue, overdueDays, isOutOfHours, hoursUsedPct, hoursColor, ALERT_TYPES, PROJECT_EXPORT_COLUMNS } from '../src/lib/projects.js';
+import { toSheetRows } from '../src/lib/exportXlsx.js';
 import { todayStr, dayDiff } from '../src/lib/format.js';
 import { summarize, summarizeBy, utilColor, attainmentColor, targetUtil, isOver100, COLOR_OK, COLOR_WARN, COLOR_BAD } from '../src/lib/utilization.js';
 
@@ -34,6 +35,25 @@ test('the Overdue KPI counts exactly the projects whose alerts say overdue', () 
   const alerted = projects.filter(p => projectAlerts(p, today).some(a => a.text.startsWith('Go-live overdue'))).length;
   assert.equal(kpi, 2);
   assert.equal(alerted, kpi);
+});
+
+test('every alert has a known code for the Alerts page', () => {
+  const codes = new Set(ALERT_TYPES.map(t => t.code));
+  const samples = [
+    { projectState: 'Active', isEscalated: true, health: 'Green', targetGoLiveDate: '2026-01-01', budgetedHours: 10, contractedHoursRem: 0, mandateDueDate: '2026-12-10' },
+    { projectState: 'Active', currentPhase: 'Build', finalGoLiveDate: '2026-01-01', budgetedHours: 10, contractedHoursRem: 0 },
+    { projectState: 'Active' },
+    { projectState: 'On Hold' },
+    { projectState: 'On Hold', resumeDate: '2026-01-01' },
+  ];
+  const seen = new Set(samples.flatMap(p => projectAlerts(p, today).map(a => a.code)));
+  for (const code of seen) assert.ok(codes.has(code), code);
+  assert.equal(seen.size, ALERT_TYPES.length);
+});
+
+test('export rows follow the column definitions', () => {
+  const rows = toSheetRows([{ projectId: 'P-1', isEscalated: true }, { id: 'P-2' }], PROJECT_EXPORT_COLUMNS.slice(0, 1).concat([PROJECT_EXPORT_COLUMNS.at(-1)]));
+  assert.deepEqual(rows, [{ 'Project ID': 'P-1', Escalated: 'Yes' }, { 'Project ID': 'P-2', Escalated: 'No' }]);
 });
 
 test('out of hours includes negative remaining hours', () => {

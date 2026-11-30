@@ -32,6 +32,24 @@ export const isOverdue = (p, today) => overdueDays(p, today) > 0;
 // Same thresholds as the alerts: amber from 90% of the budget, red from 100%.
 export const hoursColor = (pct) => (pct >= 100 ? '#F87171' : pct >= 90 ? '#FFB800' : '#00bcff');
 
+// Columns for "Export to Excel": [header, value(project)].
+export const PROJECT_EXPORT_COLUMNS = [
+  ['Project ID', p => p.projectId || p.id],
+  ['Account', p => p.accountName],
+  ['Project', p => p.projectName],
+  ['State', p => p.projectState],
+  ['Health', p => p.health],
+  ['Phase', p => p.currentPhase],
+  ['Owner', p => p.projectOwner],
+  ['Manager', p => p.projectOwnerManager],
+  ['Target go-live', p => p.targetGoLiveDate],
+  ['Final go-live', p => p.finalGoLiveDate],
+  ['Budgeted hours', p => p.budgetedHours],
+  ['Hours remaining', p => p.contractedHoursRem],
+  ['Booking value (USD)', p => p.bookingValue],
+  ['Escalated', p => (p.isEscalated ? 'Yes' : 'No')],
+];
+
 // Distinct non-empty values of a field, sorted, for filter dropdowns.
 export const uniqueSorted = (projects, key) => [...new Set(projects.map(p => p[key]).filter(Boolean))].sort();
 
@@ -43,42 +61,55 @@ export const matchesSearch = (p, query, fields = SEARCH_FIELDS) => {
   return fields.some(f => p[f]?.toLowerCase().includes(q));
 };
 
+// Kinds of alert, in the order the Alerts page shows them. `data` marks the ones
+// that are fixed by updating Salesforce rather than by working on the project.
+export const ALERT_TYPES = [
+  { code: 'escalated',    label: 'Escalated' },
+  { code: 'overdue',      label: 'Go-live overdue' },
+  { code: 'hours',        label: 'Hours nearly used, not live' },
+  { code: 'mandate',      label: 'Mandate due' },
+  { code: 'liveActive',   label: 'Live but still Active' },
+  { code: 'liveNoHours',  label: 'Live, no hours left' },
+  { code: 'onHoldResume', label: 'On hold, resume date passed' },
+  { code: 'onHoldNoDate', label: 'On hold, no resume date', data: true },
+  { code: 'greenOverdue', label: 'Green but overdue',       data: true },
+  { code: 'noTarget',     label: 'No target go-live',       data: true },
+  { code: 'livePhase',    label: 'Live, pre-live phase',    data: true },
+];
+
 // Reasons a project needs attention, most serious first.
 export const projectAlerts = (p, today) => {
   const alerts = [];
+  const add = (code, level, text) => alerts.push({ code, level, text });
   const active = p.projectState === 'Active';
   const live = isLive(p);
   const late = overdueDays(p, today);
   const pctUsed = hoursUsedPct(p);
 
-  if (p.isEscalated) alerts.push({ level: 'red', text: 'Escalated' });
-  if (late) alerts.push({ level: late > 90 ? 'red' : 'amber', text: `Go-live overdue by ${late} days (target ${p.targetGoLiveDate})` });
-  if (late && p.health === 'Green') alerts.push({ level: 'amber', text: 'Health is Green but the go-live date has passed' });
+  if (p.isEscalated) add('escalated', 'red', 'Escalated');
+  if (late) add('overdue', late > 90 ? 'red' : 'amber', `Go-live overdue by ${late} days (target ${p.targetGoLiveDate})`);
+  if (late && p.health === 'Green') add('greenOverdue', 'amber', 'Health is Green but the go-live date has passed');
   if (pctUsed !== null && pctUsed >= 90 && !live && p.projectState !== 'Closed') {
-    alerts.push({ level: pctUsed >= 100 ? 'red' : 'amber', text: `${Math.round(pctUsed)}% of budgeted hours used and not live yet` });
+    add('hours', pctUsed >= 100 ? 'red' : 'amber', `${Math.round(pctUsed)}% of budgeted hours used and not live yet`);
   }
   if (p.projectState === 'On Hold') {
-    if (p.resumeDate && p.resumeDate < today) alerts.push({ level: 'amber', text: `On hold: estimated resume date ${p.resumeDate} has passed` });
-    else if (!p.resumeDate) alerts.push({ level: 'amber', text: 'On hold without an estimated resume date' });
+    if (p.resumeDate && p.resumeDate < today) add('onHoldResume', 'amber', `On hold: estimated resume date ${p.resumeDate} has passed`);
+    else if (!p.resumeDate) add('onHoldNoDate', 'amber', 'On hold without an estimated resume date');
   }
   if (p.mandateDueDate && !live && dayDiff(today, p.mandateDueDate) <= 30) {
     const d = dayDiff(today, p.mandateDueDate);
-    alerts.push({ level: d < 0 ? 'red' : 'amber', text: d < 0 ? `Mandate due date passed ${-d} days ago` : `Mandate due in ${d} days` });
+    add('mandate', d < 0 ? 'red' : 'amber', d < 0 ? `Mandate due date passed ${-d} days ago` : `Mandate due in ${d} days`);
   }
-  if (active && !live && !p.targetGoLiveDate) alerts.push({ level: 'amber', text: 'No target go-live date in Salesforce' });
+  if (active && !live && !p.targetGoLiveDate) add('noTarget', 'amber', 'No target go-live date in Salesforce');
 
   // Already live: the project should be wrapping up, not lingering as Active.
   if (active && live) {
     const liveDays = dayDiff(p.finalGoLiveDate, today);
     if (liveDays > 30) {
-      alerts.push({ level: liveDays > 90 ? 'red' : 'amber', text: `Live since ${p.finalGoLiveDate} (${liveDays} days) and still Active: close it or move it to support` });
+      add('liveActive', liveDays > 90 ? 'red' : 'amber', `Live since ${p.finalGoLiveDate} (${liveDays} days) and still Active: close it or move it to support`);
     }
-    if (isOutOfHours(p)) {
-      alerts.push({ level: 'amber', text: 'No contracted hours left and still Active' });
-    }
-    if (PRE_LIVE_PHASES.includes(p.currentPhase)) {
-      alerts.push({ level: 'amber', text: `Has a go-live date but the phase still says ${p.currentPhase}` });
-    }
+    if (isOutOfHours(p)) add('liveNoHours', 'amber', 'No contracted hours left and still Active');
+    if (PRE_LIVE_PHASES.includes(p.currentPhase)) add('livePhase', 'amber', `Has a go-live date but the phase still says ${p.currentPhase}`);
   }
   return alerts;
 };

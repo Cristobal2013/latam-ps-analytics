@@ -1,21 +1,23 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
-  PanelLeftClose, PanelLeftOpen, History, LogOut,
+  PanelLeftClose, PanelLeftOpen, History, LogOut, BellRing,
 } from 'lucide-react';
 import { api } from './lib/api';
-import { todayStr } from './lib/format';
+import { todayStr, fmtDate } from './lib/format';
+import ProjectAlertsView from './views/ProjectAlertsView';
 import { FilterControl } from './components/common';
 import ProjectDetail from './components/ProjectDetail';
 import ProjectChangesView from './views/ProjectChangesView';
 import LoginView from './views/LoginView';
 import DashboardView from './views/DashboardView';
-import UploadView from './views/UploadView';
+// Upload screens (and the Excel reader they pull in) only load for the admin, when opened.
+const UploadView = lazy(() => import('./views/UploadView'));
+const UploadProjectsView = lazy(() => import('./views/UploadProjectsView'));
 import RegionView from './views/RegionView';
 import GroupedView from './views/GroupedView';
 import ProjectsOverview from './views/ProjectsOverview';
 import ProjectsByManagerView from './views/ProjectsByManagerView';
-import UploadProjectsView from './views/UploadProjectsView';
 import AiAssistantView from './views/AiAssistantView';
 
 const MODES = [
@@ -34,6 +36,7 @@ const UTILIZATION_TABS = [
 
 const PROJECT_TABS = [
   { key: 'overview',  icon: <LayoutDashboard size={15} />, label: 'Overview' },
+  { key: 'alerts',    icon: <BellRing size={15} />,        label: 'Alerts' },
   { key: 'bymanager', icon: <Users size={15} />,           label: 'By Manager' },
   { key: 'changes',   icon: <History size={15} />,         label: 'Changes' },
   { key: 'upload',    icon: <Upload size={15} />,          label: 'Upload Projects' },
@@ -49,7 +52,13 @@ const readPinned = () => {
   try { return localStorage.getItem('sidebarPinned') !== 'false'; } catch { return true; }
 };
 
-const NavList = ({ items, active, onSelect }) => items.map(item => (
+// Date of the most recent upload, from the timestamp each record carries.
+const lastUpload = (rows, key) => {
+  const ts = rows.reduce((max, d) => Math.max(max, Number(d[key]) || 0), 0);
+  return ts ? fmtDate(new Date(ts).toISOString()) : null;
+};
+
+const NavList =({ items, active, onSelect }) => items.map(item => (
   <button key={item.key} onClick={() => onSelect(item.key)} title={item.label}
     className={`nav-item ${active === item.key ? 'active' : ''}`}
     style={{
@@ -123,6 +132,9 @@ const App = () => {
       })
       .finally(() => setLoading(false));
   }, [authenticated, loadHours, loadProjects]);
+
+  const hoursUpdated    = useMemo(() => lastUpload(hoursData, 'timestamp'), [hoursData]);
+  const projectsUpdated = useMemo(() => lastUpload(projectsData, 'uploadedAt'), [projectsData]);
 
   const availableMonths = useMemo(() => {
     const m = [...new Set(hoursData.map(d => d.month))].filter(Boolean).sort().reverse();
@@ -255,7 +267,11 @@ const App = () => {
                     </span>
                   )}
                 </div>
-                <p style={headerSub}>PS Utilization · LATAM Overview</p>
+                <p style={headerSub}>
+                  PS Utilization · LATAM Overview
+                  {availableMonths.length > 1 && ` · Latest month ${availableMonths[1]}`}
+                  {hoursUpdated && ` · Uploaded ${hoursUpdated}`}
+                </p>
               </div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 <FilterControl label="Month"    value={selectedMonth}  options={availableMonths} onChange={v => { setSelectedMonth(v); setFilterRegion('All'); setFilterManager('All'); setFilterEmployee('All'); }} />
@@ -273,7 +289,7 @@ const App = () => {
                   {projectsData.length} projects
                 </span>
               </div>
-              <p style={headerSub}>PS Projects · Portfolio Overview</p>
+              <p style={headerSub}>PS Projects · Portfolio Overview{projectsUpdated && ` · Salesforce export uploaded ${projectsUpdated}`}</p>
             </div>
           )}
           {mode === 'ai' && (
@@ -291,6 +307,7 @@ const App = () => {
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px' }}>
           <div style={{ maxWidth: sidebarPinned ? 1280 : 1600, margin: '0 auto' }}>
+            <Suspense fallback={<Loader2 className="animate-spin" size={20} style={{ color: 'var(--accent)', margin: '60px auto', display: 'block' }} />}>
             {loadError && (
               <p style={{ color: '#991B1B', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '12px 14px', fontSize: 12, fontWeight: 700 }}>
                 Error loading data: {loadError}
@@ -308,12 +325,14 @@ const App = () => {
             {mode === 'projects' && (
               <>
                 {projectTab === 'overview'  && <ProjectsOverview data={projectsData} onOpenProject={setOpenProject} />}
+                {projectTab === 'alerts'    && <ProjectAlertsView data={projectsData} onOpenProject={setOpenProject} />}
                 {projectTab === 'bymanager' && <ProjectsByManagerView data={projectsData} onOpenProject={setOpenProject} />}
                 {projectTab === 'changes'   && <ProjectChangesView data={projectsData} history={projectHistory} onOpenProject={setOpenProject} />}
                 {projectTab === 'upload' && isAdmin && <UploadProjectsView existing={projectsData} setActiveTab={setProjectTab} onUploaded={loadProjects} />}
               </>
             )}
             {mode === 'ai' && <AiAssistantView />}
+            </Suspense>
           </div>
         </div>
       </main>

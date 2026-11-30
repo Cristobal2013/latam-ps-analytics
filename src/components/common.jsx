@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ChevronRight, AlertCircle } from 'lucide-react';
+import { ChevronRight, AlertCircle, Download } from 'lucide-react';
 
 const filterLabel = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 };
 
@@ -29,6 +29,19 @@ export const SearchBox = ({ value, onChange, placeholder, width = 200 }) => (
       border: '1px solid var(--border)', borderRadius: 8, padding: '7px 12px', outline: 'none', width,
     }} />
   </div>
+);
+
+// Loads the Excel writer only when someone exports, so it does not slow the first load.
+export const ExportButton = ({ name, rows, columns, label = 'Export to Excel' }) => (
+  <button disabled={!rows.length} title={`Download ${rows.length} rows as .xlsx`}
+    onClick={async () => { const { downloadXlsx } = await import('../lib/exportXlsx'); downloadXlsx(name, rows, columns); }}
+    style={{
+      display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'Outfit, sans-serif', fontSize: 11, fontWeight: 700,
+      color: rows.length ? 'var(--text-1)' : 'var(--text-3)', background: 'var(--bg-card)', border: '1px solid var(--border)',
+      borderRadius: 8, padding: '7px 12px', cursor: rows.length ? 'pointer' : 'default', whiteSpace: 'nowrap',
+    }}>
+    <Download size={13} />{label}
+  </button>
 );
 
 // Dropdown with checkboxes; an empty selection means "All".
