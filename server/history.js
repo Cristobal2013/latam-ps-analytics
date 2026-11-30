@@ -12,8 +12,8 @@ export const HISTORY_FIELDS = [
   'isEscalated', 'bookingValue',
 ];
 
-// The snapshot is dated by when that backlog was uploaded, so re-snapshotting
-// the same backlog (e.g. a retried upload) overwrites instead of duplicating.
+// The snapshot id is the day that backlog was uploaded: several uploads on the
+// same day keep only the last one, so they don't use up the 52 slots.
 const DAY_MS = 864e5;
 
 export const buildSnapshot = (docs, now = Date.now()) => {
@@ -30,7 +30,7 @@ export const buildSnapshot = (docs, now = Date.now()) => {
     projects[d.id] = compact;
   }
   const takenAt = new Date(uploadedAt).toISOString();
-  return { id: takenAt, data: { takenAt, count: docs.length, projects } };
+  return { id: takenAt.slice(0, 10), data: { takenAt, count: docs.length, projects } };
 };
 
 export const snapshotProjects = async (store, now) => {
@@ -43,5 +43,20 @@ export const snapshotProjects = async (store, now) => {
   if (excess.length) await store.deleteDocs(HISTORY_COLLECTION, excess);
 };
 
+const newestFirst = (a, b) => b.takenAt.localeCompare(a.takenAt);
+
+// Dates and counts only; the projects come with getSnapshot.
 export const listSnapshots = async (store) =>
-  (await store.getDocs(HISTORY_COLLECTION)).sort((a, b) => b.takenAt.localeCompare(a.takenAt));
+  (await store.getDocsWithout(HISTORY_COLLECTION, 'projects')).sort(newestFirst);
+
+export const getSnapshot = (store, id) => store.getDoc(HISTORY_COLLECTION, id);
+
+// One project across all snapshots: [{ takenAt, ...fields }], newest first.
+export const projectHistory = async (store, projectId) => {
+  const [entries, meta] = await Promise.all([
+    store.getNested(HISTORY_COLLECTION, 'projects', projectId),
+    listSnapshots(store),
+  ]);
+  const takenAt = new Map(meta.map(s => [s.id, s.takenAt]));
+  return entries.map(e => ({ ...e.value, takenAt: takenAt.get(e.id) })).sort(newestFirst);
+};

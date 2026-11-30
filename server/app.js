@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { buildDataContext, askGemini } from './assistant.js';
-import { snapshotProjects, listSnapshots } from './history.js';
+import { snapshotProjects, listSnapshots, getSnapshot, projectHistory } from './history.js';
 
 export const COLLECTIONS = ['ps_entries_v2', 'ps_projects_v1'];
 const COOKIE = 'ps_session';
@@ -138,6 +138,17 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
 
   app.get('/api/projects/history', async (req, res, next) => {
     try { res.json(await listSnapshots(store)); } catch (err) { next(err); }
+  });
+
+  app.get('/api/projects/history/:id', async (req, res, next) => {
+    try {
+      const snap = await getSnapshot(store, req.params.id);
+      return snap ? res.json(snap) : res.status(404).json({ error: 'Snapshot not found' });
+    } catch (err) { next(err); }
+  });
+
+  app.get('/api/projects/:projectId/history', async (req, res, next) => {
+    try { res.json(await projectHistory(store, req.params.projectId)); } catch (err) { next(err); }
   });
 
   app.post('/api/assistant', async (req, res) => {

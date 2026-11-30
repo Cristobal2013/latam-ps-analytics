@@ -25,8 +25,12 @@ export const api = {
   replaceDocs: (collection, docs, where) =>
     request(`/collections/${collection}/replace`, { method: 'POST', body: { docs, where } }),
 
-  // Earlier project backlogs, newest first: [{ id, takenAt, count, projects: { [id]: fields } }].
+  // Earlier project backlogs, newest first, without their projects: [{ id, takenAt, count }].
   getProjectHistory: () => request('/projects/history'),
+  // One earlier backlog: { id, takenAt, count, projects: { [projectId]: fields } }.
+  getSnapshot: (id) => request(`/projects/history/${encodeURIComponent(id)}`),
+  // One project across earlier backlogs, newest first: [{ takenAt, ...fields }].
+  getProjectTimeline: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/history`),
 
   askAssistant: (messages, context) => request('/assistant', { method: 'POST', body: { messages, context } }),
 };

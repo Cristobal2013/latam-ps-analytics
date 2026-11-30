@@ -34,10 +34,38 @@ test('each project upload keeps the previous backlog as a snapshot', async () =>
 
     await upload(call, [{ id: 'P-1', health: 'Red', contractedHoursRem: 4 }], Date.UTC(2026, 10, 27));
     const history = await (await call('/api/projects/history')).json();
-    assert.equal(history.length, 1);
-    assert.equal(history[0].takenAt, new Date(first).toISOString());
-    assert.equal(history[0].count, 1);
-    assert.deepEqual(history[0].projects['P-1'], { health: 'Green', contractedHoursRem: 10 });
+    assert.deepEqual(history, [{ id: '2026-11-20', takenAt: new Date(first).toISOString(), count: 1 }], 'the list carries no project data');
+
+    const snap = await (await call('/api/projects/history/2026-11-20')).json();
+    assert.deepEqual(snap.projects['P-1'], { health: 'Green', contractedHoursRem: 10 });
+    assert.equal((await call('/api/projects/history/2020-01-01')).status, 404);
+  } finally { srv.close(); }
+});
+
+test('one project history across uploads, newest first', async () => {
+  const { srv, call } = await startApp(createMemoryStore());
+  try {
+    await upload(call, [{ id: 'P-1', health: 'Green' }, { id: 'P-2', health: 'Green' }], Date.UTC(2026, 10, 6));
+    await upload(call, [{ id: 'P-1', health: 'Yellow' }], Date.UTC(2026, 10, 13));
+    await upload(call, [{ id: 'P-1', health: 'Red' }], Date.UTC(2026, 10, 20));
+    const rows = await (await call('/api/projects/P-1/history')).json();
+    assert.deepEqual(rows.map(r => [r.takenAt.slice(0, 10), r.health]), [['2026-11-13', 'Yellow'], ['2026-11-06', 'Green']]);
+    assert.deepEqual(await (await call('/api/projects/P-2/history')).json().then(r => r.length), 1);
+    assert.deepEqual(await (await call('/api/projects/P-9/history')).json(), []);
+  } finally { srv.close(); }
+});
+
+test('several uploads on the same day keep one snapshot for that day', async () => {
+  const store = createMemoryStore();
+  const { srv, call } = await startApp(store);
+  try {
+    const day = Date.UTC(2026, 10, 30, 9);
+    await upload(call, [{ id: 'P-1', health: 'Green' }], day);
+    await upload(call, [{ id: 'P-1', health: 'Yellow' }], day + 3600e3);
+    await upload(call, [{ id: 'P-1', health: 'Red' }], day + 7200e3);
+    const snaps = await store.getDocs(HISTORY_COLLECTION);
+    assert.equal(snaps.length, 1);
+    assert.equal(snaps[0].projects['P-1'].health, 'Yellow', 'keeps the latest backlog of that day');
   } finally { srv.close(); }
 });
 
@@ -59,13 +87,13 @@ test('snapshots are capped and the oldest are dropped', async () => {
   }
   const ids = (await store.getDocs(HISTORY_COLLECTION)).map(s => s.id).sort();
   assert.equal(ids.length, MAX_SNAPSHOTS);
-  assert.equal(ids[0], new Date(Date.UTC(2026, 0, 4)).toISOString());
+  assert.equal(ids[0], '2026-01-04');
 });
 
 test('invalid or future upload timestamps fall back to now', () => {
   const now = Date.UTC(2026, 10, 30);
   for (const uploadedAt of [1e20, 'abc', -5, Infinity, now + 10 * 864e5]) {
-    assert.equal(buildSnapshot([{ id: 'P-1', uploadedAt }], now).id, new Date(now).toISOString());
+    assert.equal(buildSnapshot([{ id: 'P-1', uploadedAt }], now).data.takenAt, new Date(now).toISOString());
   }
 });
 

@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
-  History, TrendingDown, TrendingUp, CalendarClock, Flame, Rocket, ArrowRightLeft, Layers, PlusCircle, MinusCircle, Clock, ChevronRight,
+  History, TrendingDown, TrendingUp, CalendarClock, Flame, Rocket, ArrowRightLeft, Layers, PlusCircle, MinusCircle, Clock, ChevronRight, Loader2,
 } from 'lucide-react';
+import { api } from '../lib/api';
 import { compareProjects } from '../lib/projectChanges';
 import { HEALTH_COLOR } from '../lib/projects';
 
@@ -25,25 +26,44 @@ const CATEGORIES = [
 
 const ROW = '14px 76px minmax(0,1.4fr) minmax(0,1fr) minmax(0,0.8fr) 14px';
 
+// Snapshots already downloaded, kept while the page is open (they never change).
+const snapshotCache = new Map();
+
 const ProjectChangesView = ({ data, history, onOpenProject }) => {
   const [baselineId, setBaselineId] = useState(null);
   const [selected,   setSelected]   = useState(null);
+  const [snapshot,   setSnapshot]   = useState(null);
+  const [loadError,  setLoadError]  = useState(null);
 
   const baseline = history.find(h => h.id === baselineId) || history[0];
+
+  useEffect(() => {
+    if (!baseline) return undefined;
+    let live = true;
+    const cached = snapshotCache.get(baseline.id);
+    const load = cached ? Promise.resolve(cached) : api.getSnapshot(baseline.id);
+    load
+      .then(s => { snapshotCache.set(s.id, s); if (live) { setSnapshot(s); setLoadError(null); } })
+      .catch(err => { if (live) setLoadError(err.message); });
+    return () => { live = false; };
+  }, [baseline]);
+
   const currentDate = useMemo(() => {
-    const ts = Math.max(0, ...data.map(p => Number(p.uploadedAt) || 0));
+    const ts = data.reduce((max, p) => Math.max(max, Number(p.uploadedAt) || 0), 0);
     return ts ? new Date(ts).toISOString() : null;
   }, [data]);
 
+  // Only compare once the snapshot for the selected date has arrived.
+  const ready = snapshot && baseline && snapshot.id === baseline.id;
   const changes = useMemo(() => {
-    if (!baseline) return null;
-    const c = compareProjects(data, baseline.projects, baseline.takenAt.slice(0, 10));
+    if (!ready) return null;
+    const c = compareProjects(data, snapshot.projects, snapshot.takenAt.slice(0, 10));
     return {
       ...c,
       goLivePostponed: c.goLiveMoved.filter(x => x.days > 0),
       goLivePulledIn: c.goLiveMoved.filter(x => x.days < 0).reverse(),
     };
-  }, [data, baseline]);
+  }, [data, snapshot, ready]);
 
   if (!baseline) return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 400, gap: 12, textAlign: 'center' }}>
@@ -55,9 +75,30 @@ const ProjectChangesView = ({ data, history, onOpenProject }) => {
     </div>
   );
 
-  const active = selected || CATEGORIES.find(cat => changes[cat.key].length)?.key || 'healthWorse';
+  const active = !changes ? 'healthWorse' : selected || CATEGORIES.find(cat => changes[cat.key].length)?.key || 'healthWorse';
   const cat = CATEGORIES.find(c => c.key === active);
-  const list = changes[cat.key];
+  const list = changes ? changes[cat.key] : [];
+
+  const baselinePicker = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <label htmlFor="baseline" style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 }}>Compare with upload of</label>
+      <select id="baseline" value={baseline.id} onChange={e => { setBaselineId(e.target.value); setSelected(null); }} style={{
+        fontFamily: 'Outfit, sans-serif', fontSize: 12, fontWeight: 600, color: 'var(--text-1)', background: '#fff',
+        border: '1px solid var(--border)', borderRadius: 8, padding: '7px 10px', cursor: 'pointer', minWidth: 200,
+      }}>
+        {history.map(h => <option key={h.id} value={h.id}>{fmtDate(h.takenAt)} · {h.count} projects</option>)}
+      </select>
+    </div>
+  );
+
+  if (!changes) return (
+    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '60px 0' }}>
+      {baselinePicker}
+      {loadError
+        ? <p style={{ fontSize: 12, fontWeight: 700, color: '#991B1B', margin: 0 }}>Could not load that upload: {loadError}</p>
+        : <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}><Loader2 size={14} className="animate-spin" />Loading upload…</p>}
+    </div>
+  );
 
   return (
     <div className="animate-in">
@@ -68,15 +109,7 @@ const ProjectChangesView = ({ data, history, onOpenProject }) => {
             Current upload{currentDate ? ` (${fmtDate(currentDate)})` : ''} compared with an earlier one. Click a project to see its detail.
           </p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <label htmlFor="baseline" style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 }}>Compare with upload of</label>
-          <select id="baseline" value={baseline.id} onChange={e => { setBaselineId(e.target.value); setSelected(null); }} style={{
-            fontFamily: 'Outfit, sans-serif', fontSize: 12, fontWeight: 600, color: 'var(--text-1)', background: '#fff',
-            border: '1px solid var(--border)', borderRadius: 8, padding: '7px 10px', cursor: 'pointer', minWidth: 200,
-          }}>
-            {history.map(h => <option key={h.id} value={h.id}>{fmtDate(h.takenAt)} · {h.count} projects</option>)}
-          </select>
-        </div>
+        {baselinePicker}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginBottom: 22 }}>

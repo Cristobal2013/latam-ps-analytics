@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { X, AlertTriangle, AlertCircle, History } from 'lucide-react';
+import { api } from '../lib/api';
 import { HEALTH_COLOR, PHASE_COLOR, projectAlerts } from '../lib/projects';
 
 const usd = (n) => (n ? `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—');
@@ -30,8 +31,9 @@ const Section = ({ title, children }) => (
 );
 
 // How the project looked in each earlier upload, newest first.
-const HistoryTable = ({ p, history }) => {
-  const rows = [{ label: 'Current', s: p }, ...history.filter(h => h.projects[p.id]).map(h => ({ label: h.takenAt.slice(0, 10), s: h.projects[p.id] }))];
+const HistoryTable = ({ p, timeline }) => {
+  if (timeline === null) return <p style={{ fontSize: 11, color: 'var(--text-3)', margin: 0 }}>Loading…</p>;
+  const rows = [{ label: 'Current', s: p }, ...timeline.map(s => ({ label: (s.takenAt || '').slice(0, 10), s }))];
   if (rows.length < 2) {
     return <p style={{ fontSize: 11, color: 'var(--text-3)', margin: 0 }}>No earlier uploads include this project yet.</p>;
   }
@@ -67,12 +69,23 @@ const HistoryTable = ({ p, history }) => {
   );
 };
 
-const ProjectDetail = ({ project: p, history = [], today, onClose }) => {
+const ProjectDetail = ({ project: p, today, onClose }) => {
+  // null while loading; the panel is remounted per project (keyed by id).
+  const [timeline, setTimeline] = useState(null);
+
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useEffect(() => {
+    let live = true;
+    api.getProjectTimeline(p.id)
+      .then(t => { if (live) setTimeline(t); })
+      .catch(() => { if (live) setTimeline([]); });
+    return () => { live = false; };
+  }, [p.id]);
 
   const alerts = projectAlerts(p, today);
   const used = p.budgetedHours > 0 ? p.budgetedHours - (p.contractedHoursRem || 0) : null;
@@ -186,7 +199,7 @@ const ProjectDetail = ({ project: p, history = [], today, onClose }) => {
         </Section>
 
         <Section title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><History size={11} />History across uploads</span>}>
-          <HistoryTable p={p} history={history} />
+          <HistoryTable p={p} timeline={timeline} />
         </Section>
       </aside>
     </>

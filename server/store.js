@@ -60,6 +60,26 @@ export const createPgStore = (connectionString) => {
       }
     },
 
+    async getDoc(collection, id) {
+      const { rows } = await pool.query('SELECT id, data FROM docs WHERE collection = $1 AND id = $2', [collection, id]);
+      return rows[0] ? { ...rows[0].data, id: rows[0].id } : null;
+    },
+
+    // Every doc without one (large) top-level field.
+    async getDocsWithout(collection, field) {
+      const { rows } = await pool.query('SELECT id, data - $2::text AS data FROM docs WHERE collection = $1', [collection, field]);
+      return rows.map(r => ({ ...r.data, id: r.id }));
+    },
+
+    // data[field][key] of every doc that has it: [{ id, value }].
+    async getNested(collection, field, key) {
+      const { rows } = await pool.query(
+        'SELECT id, data->$2::text->$3::text AS value FROM docs WHERE collection = $1 AND data->$2::text ? $3::text',
+        [collection, field, key],
+      );
+      return rows.map(r => ({ id: r.id, value: r.value }));
+    },
+
     async putDoc(collection, id, data) {
       await pool.query(
         `INSERT INTO docs (collection, id, data) VALUES ($1, $2, $3)
@@ -96,6 +116,21 @@ export const createMemoryStore = () => {
         if (!where.month || d.month === where.month) c.delete(id);
       }
       docs.forEach(d => c.set(d.id, d.data));
+    },
+    async getDoc(collection, id) {
+      const d = col(collection).get(id);
+      return d ? { ...d, id } : null;
+    },
+    async getDocsWithout(collection, field) {
+      return [...col(collection)].map(([id, d]) => {
+        const { [field]: _omit, ...rest } = d;
+        return { ...rest, id };
+      });
+    },
+    async getNested(collection, field, key) {
+      return [...col(collection)]
+        .filter(([, d]) => d[field] && Object.hasOwn(d[field], key))
+        .map(([id, d]) => ({ id, value: d[field][key] }));
     },
     async putDoc(collection, id, d) { col(collection).set(id, d); },
     async deleteDocs(collection, ids) { ids.forEach(id => col(collection).delete(id)); },

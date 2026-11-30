@@ -318,7 +318,7 @@ const App = () => {
         </div>
       </main>
 
-      {openProject && <ProjectDetail project={openProject} history={projectHistory} today={todayStr()} onClose={closeProject} />}
+      {openProject && <ProjectDetail key={openProject.id} project={openProject} today={todayStr()} onClose={closeProject} />}
     </div>
   );
 };
