@@ -9,6 +9,8 @@ export const PHASE_COLOR = {
 
 export const todayStr = () => new Date().toISOString().split('T')[0];
 
+const PRE_LIVE_PHASES = ['Initiation', 'Design', 'Build', 'Test', 'Cutover'];
+
 const dayDiff = (from, to) => Math.round((new Date(to) - new Date(from)) / 864e5);
 
 // Reasons a project needs attention, most serious first.
@@ -34,6 +36,20 @@ export const projectAlerts = (p, today) => {
     alerts.push({ level: d < 0 ? 'red' : 'amber', text: d < 0 ? `Mandate due date passed ${-d} days ago` : `Mandate due in ${d} days` });
   }
   if (active && !live && !p.targetGoLiveDate) alerts.push({ level: 'amber', text: 'No target go-live date in Salesforce' });
+
+  // Already live: the project should be wrapping up, not lingering as Active.
+  if (active && live) {
+    const liveDays = dayDiff(p.finalGoLiveDate, today);
+    if (liveDays > 30) {
+      alerts.push({ level: liveDays > 90 ? 'red' : 'amber', text: `Live since ${p.finalGoLiveDate} (${liveDays} days) and still Active: close it or move it to support` });
+    }
+    if (p.budgetedHours > 0 && (p.contractedHoursRem || 0) <= 0) {
+      alerts.push({ level: 'amber', text: 'No contracted hours left and still Active' });
+    }
+    if (PRE_LIVE_PHASES.includes(p.currentPhase)) {
+      alerts.push({ level: 'amber', text: `Has a go-live date but the phase still says ${p.currentPhase}` });
+    }
+  }
   return alerts;
 };
 
