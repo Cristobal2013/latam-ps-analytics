@@ -32,6 +32,7 @@ const ProjectChangesView = ({ data, history, onOpenProject }) => {
   const [selected,   setSelected]   = useState(null);
   const [snapshot,   setSnapshot]   = useState(null);
   const [loadError,  setLoadError]  = useState(null);
+  const [attempt,    setAttempt]    = useState(0);
 
   const baseline = history.find(h => h.id === baselineId) || history[0];
 
@@ -44,7 +45,7 @@ const ProjectChangesView = ({ data, history, onOpenProject }) => {
       .then(s => { snapshotCache.set(s.id, s); if (live) { setSnapshot(s); setLoadError(null); } })
       .catch(err => { if (live) setLoadError(err.message); });
     return () => { live = false; };
-  }, [baseline]);
+  }, [baseline, attempt]);
 
   const currentDate = useMemo(() => {
     const ts = data.reduce((max, p) => Math.max(max, Number(p.uploadedAt) || 0), 0);
@@ -80,7 +81,7 @@ const ProjectChangesView = ({ data, history, onOpenProject }) => {
   const baselinePicker = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <label htmlFor="baseline" style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 }}>Compare with upload of</label>
-      <select id="baseline" value={baseline.id} onChange={e => { setBaselineId(e.target.value); setSelected(null); }} style={{
+      <select id="baseline" value={baseline.id} onChange={e => { setBaselineId(e.target.value); setSelected(null); setLoadError(null); }} style={{
         fontFamily: 'Outfit, sans-serif', fontSize: 12, fontWeight: 600, color: 'var(--text-1)', background: '#fff',
         border: '1px solid var(--border)', borderRadius: 8, padding: '7px 10px', cursor: 'pointer', minWidth: 200,
       }}>
@@ -93,7 +94,15 @@ const ProjectChangesView = ({ data, history, onOpenProject }) => {
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '60px 0' }}>
       {baselinePicker}
       {loadError
-        ? <p style={{ fontSize: 12, fontWeight: 700, color: '#991B1B', margin: 0 }}>Could not load that upload: {loadError}</p>
+        ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+            <p style={{ fontSize: 12, fontWeight: 700, color: '#991B1B', margin: 0 }}>Could not load that upload: {loadError}</p>
+            <button onClick={() => { setLoadError(null); setAttempt(a => a + 1); }} style={{
+              fontFamily: 'Outfit, sans-serif', fontSize: 12, fontWeight: 700, color: 'var(--text-1)', background: 'var(--bg-card)',
+              border: '1px solid var(--border)', borderRadius: 8, padding: '7px 14px', cursor: 'pointer',
+            }}>Try again</button>
+          </div>
+        )
         : <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}><Loader2 size={14} className="animate-spin" />Loading upload…</p>}
     </div>
   );

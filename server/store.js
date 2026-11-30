@@ -13,8 +13,15 @@ const SCHEMA = `
 
 const INSERT_CHUNK = 500;
 
+// Replit's PostgreSQL closes idle connections and suspends when nobody uses it.
+// pg reports that as an 'error' event on the pool; with no listener Node treats it
+// as fatal and the whole server restarts, cutting off any request in flight.
+export const onIdleClientError = (err) => console.error('PostgreSQL dropped an idle connection (ignored):', err.message);
+
 export const createPgStore = (connectionString) => {
-  const pool = new pg.Pool({ connectionString });
+  // Close our idle connections first (30 s) so the database rarely has to.
+  const pool = new pg.Pool({ connectionString, idleTimeoutMillis: 30_000, keepAlive: true });
+  pool.on('error', onIdleClientError);
 
   return {
     async init() {

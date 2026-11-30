@@ -1,10 +1,23 @@
-const request = async (path, { method = 'GET', body } = {}) => {
-  const res = await fetch(`/api${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+const RETRY_DELAYS_MS = [1000, 3000];
+
+const request = async (path, { method = 'GET', body } = {}, attempt = 0) => {
+  let res;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // No answer at all (server restarting, connection dropped). Reads are safe to
+    // repeat; uploads are not retried so they can never be sent twice.
+    if (method === 'GET' && attempt < RETRY_DELAYS_MS.length) {
+      await new Promise(r => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+      return request(path, { method, body }, attempt + 1);
+    }
+    throw new Error('Could not reach the server. Check your connection and try again.');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
