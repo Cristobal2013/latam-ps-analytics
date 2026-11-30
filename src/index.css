@@ -123,3 +123,7 @@ select { appearance: none; -webkit-appearance: none; }
 .pulse-dot {
   animation: pulse-dot 2s ease-in-out infinite;
 }
+
+/* ── Collapsed sidebar: icons only ──────────────── */
+.nav-label { transition: opacity 0.15s ease; }
+.sidebar-rail .nav-label { opacity: 0; }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
+  PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { api } from './lib/api';
 import { FilterControl } from './components/common';
@@ -37,17 +38,24 @@ const PROJECT_TABS = [
 const headerTitle = { fontSize: 18, fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-1)', margin: 0 };
 const headerSub   = { fontSize: 11, color: 'var(--text-3)', fontWeight: 500, margin: '2px 0 0', letterSpacing: '0.02em' };
 
+const SIDEBAR_OPEN = 220;
+const SIDEBAR_RAIL = 64;
+
+const readPinned = () => {
+  try { return localStorage.getItem('sidebarPinned') !== 'false'; } catch { return true; }
+};
+
 const NavList = ({ items, active, onSelect }) => items.map(item => (
-  <button key={item.key} onClick={() => onSelect(item.key)}
+  <button key={item.key} onClick={() => onSelect(item.key)} title={item.label}
     className={`nav-item ${active === item.key ? 'active' : ''}`}
     style={{
-      display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 8, border: 'none', cursor: 'pointer',
+      display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
       width: '100%', textAlign: 'left', fontSize: 13, fontWeight: active === item.key ? 700 : 500, fontFamily: 'Outfit, sans-serif',
       background: active === item.key ? 'rgba(255,255,255,0.06)' : 'transparent',
       color: active === item.key ? '#fff' : '#6B7280', transition: 'all 0.15s',
     }}>
     <span style={{ color: active === item.key ? 'var(--accent)' : '#4B5563' }}>{item.icon}</span>
-    {item.label}
+    <span className="nav-label">{item.label}</span>
   </button>
 ));
 
@@ -60,6 +68,16 @@ const App = () => {
   const [projectTab,    setProjectTab]    = useState('overview');
   const [hoursData,     setHoursData]     = useState([]);
   const [projectsData,  setProjectsData]  = useState([]);
+  const [sidebarPinned, setSidebarPinned] = useState(readPinned);
+  const [sidebarHover,  setSidebarHover]  = useState(false);
+  const sidebarOpen = sidebarPinned || sidebarHover;
+
+  const toggleSidebar = () => {
+    const next = !sidebarPinned;
+    setSidebarPinned(next);
+    setSidebarHover(false);
+    try { localStorage.setItem('sidebarPinned', String(next)); } catch { /* private mode */ }
+  };
 
   const [selectedMonth,  setSelectedMonth]  = useState('All');
   const [filterRegion,   setFilterRegion]   = useState('All');
@@ -133,18 +151,28 @@ const App = () => {
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: 'var(--bg-app)', fontFamily: 'Outfit, sans-serif' }}>
 
-      <aside className="flex flex-col shrink-0 overflow-y-auto" style={{ width: 220, background: 'var(--bg-sidebar)' }}>
+      {/* When unpinned the sidebar shrinks to an icon rail and slides open over the content on hover. */}
+      <div className="shrink-0" style={{ width: sidebarPinned ? SIDEBAR_OPEN : SIDEBAR_RAIL, position: 'relative', transition: 'width 0.2s ease' }}>
+      <aside className={`flex flex-col overflow-y-auto overflow-x-hidden ${sidebarOpen ? '' : 'sidebar-rail'}`}
+        onMouseEnter={() => !sidebarPinned && setSidebarHover(true)}
+        onMouseLeave={() => setSidebarHover(false)}
+        style={{
+          position: 'absolute', top: 0, left: 0, bottom: 0, zIndex: 50,
+          width: sidebarOpen ? SIDEBAR_OPEN : SIDEBAR_RAIL, background: 'var(--bg-sidebar)',
+          transition: 'width 0.2s ease',
+          boxShadow: !sidebarPinned && sidebarHover ? '8px 0 24px rgba(10,14,51,0.25)' : 'none',
+        }}>
         <div style={{ padding: '28px 12px 16px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {MODES.map(m => (
-              <button key={m.key} onClick={() => setMode(m.key)} style={{
-                display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 9, border: 'none', cursor: 'pointer',
+              <button key={m.key} onClick={() => setMode(m.key)} title={m.label} style={{
+                display: 'flex', alignItems: 'center', gap: 10, padding: '10px 13px', borderRadius: 9, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
                 fontFamily: 'Outfit, sans-serif', fontSize: 13, fontWeight: mode === m.key ? 700 : 500,
                 background: mode === m.key ? 'rgba(255,255,255,0.10)' : 'transparent',
                 color: mode === m.key ? '#fff' : '#6B7280', transition: 'all 0.15s', textAlign: 'left', width: '100%',
               }}>
                 <span style={{ color: mode === m.key ? 'var(--accent)' : '#4B5563' }}>{m.icon}</span>
-                {m.label}
+                <span className="nav-label">{m.label}</span>
               </button>
             ))}
           </div>
@@ -154,7 +182,21 @@ const App = () => {
           {mode === 'utilization' && <NavList items={UTILIZATION_TABS} active={activeTab} onSelect={setActiveTab} />}
           {mode === 'projects'    && <NavList items={PROJECT_TABS}     active={projectTab} onSelect={setProjectTab} />}
         </nav>
+
+        <div style={{ padding: '12px' }}>
+          <button onClick={toggleSidebar} title={sidebarPinned ? 'Hide menu' : 'Pin menu'} style={{
+            display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer',
+            width: '100%', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 500, fontFamily: 'Outfit, sans-serif',
+            background: 'transparent', color: '#6B7280',
+          }}>
+            <span style={{ color: '#4B5563', display: 'flex' }}>
+              {sidebarPinned ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
+            </span>
+            <span className="nav-label">{sidebarPinned ? 'Hide menu' : 'Pin menu'}</span>
+          </button>
+        </div>
       </aside>
+      </div>
 
       <main className="flex flex-col flex-1 min-w-0">
         <header style={{
@@ -208,7 +250,7 @@ const App = () => {
         </header>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px' }}>
-          <div style={{ maxWidth: 1280, margin: '0 auto' }}>
+          <div style={{ maxWidth: sidebarPinned ? 1280 : 1600, margin: '0 auto' }}>
             {loadError && (
               <p style={{ color: '#991B1B', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '12px 14px', fontSize: 12, fontWeight: 700 }}>
                 Error loading data: {loadError}

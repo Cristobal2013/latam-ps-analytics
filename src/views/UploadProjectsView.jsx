@@ -35,10 +35,16 @@ const parseProjectsWorkbook = (bytes) => {
     contractedHoursRem: col('contractedhoursremaining'), projectRateConverted: col('projectrateconverted'),
     billingType: col('billingtype'), psOrderType: col('psordertype'),
     isEscalated: col('isprojectescalated'), kpmgAssigned: col('kpmgassigned'), excludeFromBilling: col('excludefrombilling'),
-    businessMarket: col('businessmarket'), solutionsConsultant: col('solutionsconsultantresource'),
-    technicalResource: col('technicalresource'), health: col('health'), healthIssue: col('healthissue'),
+    businessMarket: col('businessmarket'),
+    solutionsConsultant: col('solutionsconsultantresource', 'cloudsolutionconsultant'),
+    technicalResource: col('technicalresource', 'saptechnicalconsultant'),
+    sapSolutionConsultant: col('sapsolutionconsultant'),
+    health: col('health'), healthIssue: col('healthissue'),
     utilizationCategory: col('utilizationcategory'), projectOwnerManager: col('projectownermanagername'),
     projectOwner: col('projectowner'), currentPhase: col('currentphase'),
+    mandateName: col('mandatename'), mandateDueDate: col('mandateduedate'),
+    resumeDate: col('resumedateestimate', 'resumedate'), createdDate: col('createddate'),
+    contractingEntity: col('sovoscontractingentity'), isv: col('isv'),
   };
 
   const rows = aoa.slice(1).filter(r => Array.isArray(r) && r[iId]);
@@ -47,7 +53,7 @@ const parseProjectsWorkbook = (bytes) => {
   const str  = (r, i) => (i !== -1 ? String(r[i] || '').trim() : '');
   const num  = (r, i) => (i !== -1 && typeof r[i] === 'number' ? r[i] : 0);
   const date = (r, i) => (i !== -1 ? excelDateToStr(r[i]) : null);
-  const flag = (r, i) => i !== -1 && Number(r[i]) === 1;
+  const flag = (r, i) => i !== -1 && ['1', 'true', 'yes'].includes(String(r[i]).trim().toLowerCase());
 
   const docs = new Map();
   for (const r of rows) {
@@ -66,9 +72,13 @@ const parseProjectsWorkbook = (bytes) => {
       billingType: str(r, c.billingType), psOrderType: str(r, c.psOrderType),
       isEscalated: flag(r, c.isEscalated), kpmgAssigned: flag(r, c.kpmgAssigned), excludeFromBilling: flag(r, c.excludeFromBilling),
       businessMarket: str(r, c.businessMarket), solutionsConsultant: str(r, c.solutionsConsultant),
-      technicalResource: str(r, c.technicalResource), health: str(r, c.health), healthIssue: str(r, c.healthIssue),
+      technicalResource: str(r, c.technicalResource), sapSolutionConsultant: str(r, c.sapSolutionConsultant),
+      health: str(r, c.health), healthIssue: str(r, c.healthIssue),
       utilizationCategory: str(r, c.utilizationCategory), projectOwnerManager: str(r, c.projectOwnerManager),
       projectOwner: str(r, c.projectOwner), currentPhase: str(r, c.currentPhase) || null,
+      mandateName: str(r, c.mandateName), mandateDueDate: date(r, c.mandateDueDate),
+      resumeDate: date(r, c.resumeDate), createdDate: date(r, c.createdDate),
+      contractingEntity: str(r, c.contractingEntity), isv: flag(r, c.isv),
       uploadedAt: Date.now(),
     });
   }

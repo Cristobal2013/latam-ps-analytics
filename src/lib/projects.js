@@ -7,7 +7,16 @@ export const PHASE_COLOR = {
   'Pending Support Transition': '#6B7280',
 };
 
-export const excelDateToStr = (n) => {
-  if (!n || typeof n !== 'number') return null;
-  return new Date(Math.round((n - 25569) * 86400 * 1000)).toISOString().split('T')[0];
+// Returns YYYY-MM-DD. Accepts Excel serial numbers, ISO dates and the
+// M/D/YYYY text that the Salesforce export writes.
+export const excelDateToStr = (v) => {
+  if (typeof v === 'number' && v > 0) {
+    return new Date(Math.round((v - 25569) * 86400 * 1000)).toISOString().split('T')[0];
+  }
+  const s = String(v ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return null;
+  const [, month, day, year] = m;
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 };
