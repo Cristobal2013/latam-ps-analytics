@@ -7,11 +7,11 @@ import { compareProjects } from '../src/lib/projectChanges.js';
 
 const startApp = async (store) => {
   let clock = Date.UTC(2026, 11, 31);
-  const app = createApp({ store, password: 'secret', sessionSecret: 'test-session-secret-123', now: () => clock });
+  const app = createApp({ store, password: 'secret', adminPassword: 'admin-secret', sessionSecret: 'test-session-secret-123', now: () => clock });
   const srv = app.listen(0);
   await new Promise(r => srv.once('listening', r));
   const url = `http://127.0.0.1:${srv.address().port}`;
-  const login = await fetch(`${url}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) });
+  const login = await fetch(`${url}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'admin-secret' }) });
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const call = (path, body) => fetch(`${url}${path}`, {
     method: body ? 'POST' : 'GET',

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
-  PanelLeftClose, PanelLeftOpen, History,
+  PanelLeftClose, PanelLeftOpen, History, LogOut,
 } from 'lucide-react';
 import { api } from './lib/api';
 import { todayStr } from './lib/projects';
@@ -65,6 +65,8 @@ const NavList = ({ items, active, onSelect }) => items.map(item => (
 
 const App = () => {
   const [authenticated, setAuthenticated] = useState(null);
+  const [role,          setRole]          = useState(null);
+  const isAdmin = role === 'admin';
   const [loading,       setLoading]       = useState(true);
   const [loadError,     setLoadError]     = useState(null);
   const [mode,          setMode]          = useState('utilization');
@@ -92,8 +94,17 @@ const App = () => {
   const [filterEmployee, setFilterEmployee] = useState('All');
 
   useEffect(() => {
-    api.session().then(s => setAuthenticated(s.authenticated)).catch(() => setAuthenticated(false));
+    api.session().then(s => { setRole(s.role || null); setAuthenticated(s.authenticated); }).catch(() => setAuthenticated(false));
   }, []);
+
+  const logout = async () => {
+    await api.logout().catch(() => {});
+    window.location.reload();
+  };
+
+  // Upload tabs only exist for the admin; the server enforces the same rule.
+  const utilizationTabs = isAdmin ? UTILIZATION_TABS : UTILIZATION_TABS.filter(t => t.key !== 'upload');
+  const projectTabs     = isAdmin ? PROJECT_TABS     : PROJECT_TABS.filter(t => t.key !== 'upload');
 
   const loadHours    = useCallback(() => api.getDocs('ps_entries_v2').then(setHoursData), []);
   // History is secondary: if it fails, the rest of the app still loads.
@@ -146,7 +157,7 @@ const App = () => {
     return true;
   }), [hoursData, selectedMonth, filterRegion, filterManager, filterEmployee]);
 
-  if (authenticated === false) return <LoginView onAuth={() => setAuthenticated(true)} />;
+  if (authenticated === false) return <LoginView onAuth={(r) => { setRole(r); setAuthenticated(true); }} />;
 
   if (authenticated === null || loading) return (
     <div className="flex h-screen items-center justify-center" style={{ background: '#000' }}>
@@ -191,11 +202,28 @@ const App = () => {
         </div>
 
         <nav style={{ flex: 1, padding: '0 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {mode === 'utilization' && <NavList items={UTILIZATION_TABS} active={activeTab} onSelect={setActiveTab} />}
-          {mode === 'projects'    && <NavList items={PROJECT_TABS}     active={projectTab} onSelect={setProjectTab} />}
+          {mode === 'utilization' && <NavList items={utilizationTabs} active={activeTab} onSelect={setActiveTab} />}
+          {mode === 'projects'    && <NavList items={projectTabs}     active={projectTab} onSelect={setProjectTab} />}
         </nav>
 
-        <div style={{ padding: '12px' }}>
+        <div style={{ padding: '12px 12px 0' }}>
+          <button onClick={logout} title={`Log out (${isAdmin ? 'admin' : 'viewer'})`} style={{
+            display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer',
+            width: '100%', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 500, fontFamily: 'Outfit, sans-serif',
+            background: 'transparent', color: '#6B7280',
+          }}>
+            <span style={{ color: '#4B5563', display: 'flex' }}><LogOut size={15} /></span>
+            <span className="nav-label">
+              Log out
+              <span style={{
+                marginLeft: 8, fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '2px 6px', borderRadius: 10,
+                background: isAdmin ? 'rgba(0,188,255,0.15)' : 'rgba(255,255,255,0.06)', color: isAdmin ? 'var(--accent)' : '#6B7280',
+              }}>{isAdmin ? 'Admin' : 'Viewer'}</span>
+            </span>
+          </button>
+        </div>
+
+        <div style={{ padding: '0 12px 12px' }}>
           <button onClick={toggleSidebar} title={sidebarPinned ? 'Hide menu' : 'Pin menu'} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer',
             width: '100%', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 500, fontFamily: 'Outfit, sans-serif',
@@ -271,7 +299,7 @@ const App = () => {
             {mode === 'utilization' && (
               <>
                 {activeTab === 'dashboard' && <DashboardView data={filteredData} />}
-                {activeTab === 'upload'    && <UploadView setActiveTab={setActiveTab} onUploaded={loadHours} />}
+                {activeTab === 'upload' && isAdmin && <UploadView setActiveTab={setActiveTab} onUploaded={loadHours} />}
                 {activeTab === 'regions'   && <RegionView data={filteredData} />}
                 {activeTab === 'managers'  && <GroupedView data={filteredData} groupKey="manager" />}
                 {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail />}
@@ -282,7 +310,7 @@ const App = () => {
                 {projectTab === 'overview'  && <ProjectsOverview data={projectsData} onOpenProject={setOpenProject} />}
                 {projectTab === 'bymanager' && <ProjectsByManagerView data={projectsData} onOpenProject={setOpenProject} />}
                 {projectTab === 'changes'   && <ProjectChangesView data={projectsData} history={projectHistory} onOpenProject={setOpenProject} />}
-                {projectTab === 'upload'    && <UploadProjectsView setActiveTab={setProjectTab} onUploaded={loadProjects} />}
+                {projectTab === 'upload' && isAdmin && <UploadProjectsView setActiveTab={setProjectTab} onUploaded={loadProjects} />}
               </>
             )}
             {mode === 'ai' && <AiAssistantView />}

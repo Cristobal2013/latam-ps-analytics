@@ -14,7 +14,7 @@ const fakeGemini = async (url, init) => {
 before(async () => {
   store = createMemoryStore();
   geminiCalls = [];
-  const app = createApp({ store, password: 'secret', sessionSecret: 'test-session-secret-123', geminiKey: 'gk', fetchImpl: fakeGemini });
+  const app = createApp({ store, password: 'secret', adminPassword: 'admin-secret', sessionSecret: 'test-session-secret-123', geminiKey: 'gk', fetchImpl: fakeGemini });
   server = app.listen(0);
   await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -22,8 +22,8 @@ before(async () => {
 
 after(() => server.close());
 
-const login = async () => {
-  const res = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) });
+const login = async (password = 'admin-secret') => {
+  const res = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
   return res.headers.get('set-cookie').split(';')[0];
 };
 
@@ -42,8 +42,43 @@ test('rejects a wrong password and blocks data without a session', async () => {
 
 test('a session cookie unlocks the data', async () => {
   const cookie = await login();
-  assert.deepEqual(await (await call('/api/session', cookie)).json(), { authenticated: true });
+  assert.deepEqual(await (await call('/api/session', cookie)).json(), { authenticated: true, role: 'admin' });
   assert.equal((await call('/api/collections/ps_entries_v2', cookie)).status, 200);
+});
+
+test('viewers can read but only the admin can upload', async () => {
+  const viewer = await login('secret');
+  assert.deepEqual(await (await call('/api/session', viewer)).json(), { authenticated: true, role: 'viewer' });
+  assert.equal((await call('/api/collections/ps_projects_v1', viewer)).status, 200);
+  assert.equal((await call('/api/projects/history', viewer)).status, 200);
+  for (const name of ['ps_entries_v2', 'ps_projects_v1']) {
+    const res = await call(`/api/collections/${name}/replace`, viewer, { docs: [] });
+    assert.equal(res.status, 403);
+  }
+  const admin = await login();
+  assert.equal((await call('/api/collections/ps_projects_v1/replace', admin, { docs: [] })).status, 200);
+});
+
+test('a viewer cannot turn their token into an admin one', async () => {
+  const viewer = await login('secret');
+  const forged = viewer.replace('.viewer.', '.admin.');
+  assert.notEqual(forged, viewer);
+  assert.deepEqual(await (await call('/api/session', forged)).json(), { authenticated: false });
+  assert.equal((await call('/api/collections/ps_entries_v2/replace', forged, { docs: [] })).status, 401);
+});
+
+test('without ADMIN_PASSWORD nobody can upload, and it must differ from APP_PASSWORD', async () => {
+  assert.throws(() => createApp({ store: createMemoryStore(), password: 'same', adminPassword: 'same', sessionSecret: 'test-session-secret-123' }), /different/);
+  const { srv, url } = await startApp({});
+  try {
+    const res = await postLogin(url, 'secret');
+    assert.deepEqual(await res.json(), { authenticated: true, role: 'viewer' });
+    const cookie = res.headers.get('set-cookie').split(';')[0];
+    const up = await fetch(`${url}/api/collections/ps_entries_v2/replace`, {
+      method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ docs: [] }),
+    });
+    assert.equal(up.status, 403);
+  } finally { srv.close(); }
 });
 
 const startApp = async (opts) => {
@@ -69,7 +104,7 @@ test('each login gets a different token, forged or expired tokens are rejected',
     const b = (await postLogin(url, 'secret')).headers.get('set-cookie').split(';')[0];
     assert.notEqual(a, b);
     const session = (cookie) => fetch(`${url}/api/session`, { headers: { cookie } }).then(r => r.json());
-    assert.deepEqual(await session(a), { authenticated: true });
+    assert.deepEqual(await session(a), { authenticated: true, role: 'viewer' });
     assert.deepEqual(await session(a.replace(/.$/, c => (c === '0' ? '1' : '0'))), { authenticated: false });
     clock += 8 * 24 * 60 * 60 * 1000;
     assert.deepEqual(await session(a), { authenticated: false });

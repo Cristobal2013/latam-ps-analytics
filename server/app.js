@@ -28,27 +28,37 @@ const sameSecret = (a, b) => {
 const MAX_FAILED_LOGINS = 10;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
-export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir, secureCookie = false, fetchImpl, now = Date.now }) => {
+// Roles: "viewer" (APP_PASSWORD) only reads; "admin" (ADMIN_PASSWORD) can also upload.
+const ROLES = ['viewer', 'admin'];
+
+export const createApp = ({ store, password, adminPassword, sessionSecret, geminiKey, staticDir, secureCookie = false, fetchImpl, now = Date.now }) => {
   if (!password) throw new Error('APP_PASSWORD is required');
   if (!sessionSecret || sessionSecret.length < 16) throw new Error('SESSION_SECRET is required (at least 16 characters)');
+  if (adminPassword && adminPassword === password) throw new Error('ADMIN_PASSWORD must be different from APP_PASSWORD');
 
-  // The key mixes in the password, so changing APP_PASSWORD logs everyone out.
-  const signingKey = crypto.createHash('sha256').update(`${sessionSecret}\0${password}`).digest();
+  // The key mixes in both passwords, so changing either one logs everyone out.
+  const signingKey = crypto.createHash('sha256').update(`${sessionSecret}\0${password}\0${adminPassword || ''}`).digest();
   const sign = (payload) => crypto.createHmac('sha256', signingKey).update(payload).digest('hex');
 
-  // Token: "<issuedAt>.<nonce>.<signature>", valid for one week.
-  const newSessionToken = () => {
-    const payload = `${now()}.${crypto.randomBytes(16).toString('hex')}`;
+  // Token: "<issuedAt>.<nonce>.<role>.<signature>", valid for one week.
+  const newSessionToken = (role) => {
+    const payload = `${now()}.${crypto.randomBytes(16).toString('hex')}.${role}`;
     return `${payload}.${sign(payload)}`;
   };
-  const isAuthed = (req) => {
+  // Returns the session's role, or null when there is no valid session.
+  const sessionRole = (req) => {
     const token = readCookie(req, COOKIE);
-    if (!token) return false;
-    const [issuedAt, nonce, signature] = token.split('.');
-    if (!issuedAt || !nonce || !signature) return false;
-    if (!sameSecret(signature, sign(`${issuedAt}.${nonce}`))) return false;
+    if (!token) return null;
+    const [issuedAt, nonce, role, signature, ...rest] = token.split('.');
+    if (!issuedAt || !nonce || !ROLES.includes(role) || !signature || rest.length) return null;
+    if (!sameSecret(signature, sign(`${issuedAt}.${nonce}.${role}`))) return null;
     const age = now() - Number(issuedAt);
-    return age >= 0 && age < ONE_WEEK_S * 1000;
+    return age >= 0 && age < ONE_WEEK_S * 1000 ? role : null;
+  };
+  const roleForPassword = (pw) => {
+    if (adminPassword && sameSecret(pw, adminPassword)) return 'admin';
+    if (sameSecret(pw, password)) return 'viewer';
+    return null;
   };
 
   const failedLogins = new Map();
@@ -72,17 +82,21 @@ export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir
 
   const cookieFlags = `Path=/; HttpOnly; SameSite=Strict${secureCookie ? '; Secure' : ''}`;
 
-  app.get('/api/session', (req, res) => res.json({ authenticated: isAuthed(req) }));
+  app.get('/api/session', (req, res) => {
+    const role = sessionRole(req);
+    res.json(role ? { authenticated: true, role } : { authenticated: false });
+  });
 
   app.post('/api/login', (req, res) => {
     if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
-    if (!sameSecret(req.body?.password ?? '', password)) {
+    const role = roleForPassword(req.body?.password ?? '');
+    if (!role) {
       recordFailure(req.ip);
       return res.status(401).json({ error: 'Invalid password' });
     }
     failedLogins.delete(req.ip);
-    res.setHeader('Set-Cookie', `${COOKIE}=${newSessionToken()}; Max-Age=${ONE_WEEK_S}; ${cookieFlags}`);
-    res.json({ authenticated: true });
+    res.setHeader('Set-Cookie', `${COOKIE}=${newSessionToken(role)}; Max-Age=${ONE_WEEK_S}; ${cookieFlags}`);
+    res.json({ authenticated: true, role });
   });
 
   app.post('/api/logout', (req, res) => {
@@ -90,7 +104,12 @@ export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir
     res.json({ authenticated: false });
   });
 
-  app.use('/api', (req, res, next) => (isAuthed(req) ? next() : res.status(401).json({ error: 'Not authenticated' })));
+  app.use('/api', (req, res, next) => {
+    req.role = sessionRole(req);
+    return req.role ? next() : res.status(401).json({ error: 'Not authenticated' });
+  });
+  const adminOnly = (req, res, next) =>
+    (req.role === 'admin' ? next() : res.status(403).json({ error: 'Solo el administrador puede cargar datos.' }));
 
   const checkCollection = (req, res, next) =>
     COLLECTIONS.includes(req.params.name) ? next() : res.status(404).json({ error: 'Unknown collection' });
@@ -99,7 +118,7 @@ export const createApp = ({ store, password, sessionSecret, geminiKey, staticDir
     try { res.json(await store.getDocs(req.params.name)); } catch (err) { next(err); }
   });
 
-  app.post('/api/collections/:name/replace', checkCollection, async (req, res, next) => {
+  app.post('/api/collections/:name/replace', adminOnly, checkCollection, async (req, res, next) => {
     const { docs, where } = req.body || {};
     if (!Array.isArray(docs) || docs.some(d => typeof d?.id !== 'string' || !d.id || typeof d.data !== 'object' || d.data === null)) {
       return res.status(400).json({ error: 'docs must be a list of { id, data }' });

@@ -11,7 +11,8 @@ Dashboard de utilización y proyectos de Professional Services LATAM.
 | Variable | Para qué |
 |---|---|
 | `DATABASE_URL` | La crea Replit al agregar la base PostgreSQL. |
-| `APP_PASSWORD` | Contraseña de la pantalla de login. |
+| `APP_PASSWORD` | Contraseña de **solo lectura**: ve todo, pero no puede cargar reportes. |
+| `ADMIN_PASSWORD` | Contraseña de **administrador**: además puede cargar reportes (Upload Report y Upload Projects). Debe ser distinta de `APP_PASSWORD`. Si falta, nadie puede cargar. |
 | `SESSION_SECRET` | Obligatorio, 16 caracteres o más al azar. Firma las sesiones (duran 7 días). |
 | `GEMINI_API_KEY` | Clave de Google AI Studio para el AI Assistant. Sin ella, el resto funciona igual. |
 
@@ -19,7 +20,7 @@ Dashboard de utilización y proyectos de Professional Services LATAM.
 
 1. En Replit: **Create Repl → Import from GitHub** con este repositorio.
 2. En el panel **Database**, crear una base **PostgreSQL** (genera `DATABASE_URL`).
-3. En **Secrets**, agregar `APP_PASSWORD`, `SESSION_SECRET` y `GEMINI_API_KEY`.
+3. En **Secrets**, agregar `APP_PASSWORD`, `ADMIN_PASSWORD`, `SESSION_SECRET` y `GEMINI_API_KEY`.
 4. En la **Shell**: `npm install` y luego cargar los datos. El proyecto de Firebase original se eliminó el 2026-11-27, así que se cargan desde el respaldo (carpeta con `ps_entries_v2.json` y `ps_projects_v1.json`, guardada fuera del repositorio porque tiene datos de empleados): `npm run import:data -- <carpeta>`. Se puede repetir sin duplicar. También se pueden volver a subir los Excel desde la app.
 5. **Run** para probar y luego **Publish** (Autoscale). El build y el arranque ya están en `.replit`.
 

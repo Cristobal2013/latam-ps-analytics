@@ -13,8 +13,8 @@ const LoginView = ({ onAuth }) => {
     if (busy || !password) return;
     setBusy(true);
     try {
-      await api.login(password);
-      onAuth();
+      const { role } = await api.login(password);
+      onAuth(role);
     } catch (err) {
       setError(err.status === 401 ? 'Contraseña incorrecta. Intenta de nuevo.' : err.message);
       setPassword('');
