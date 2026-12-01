@@ -9,13 +9,16 @@ const UploadView = ({ existing, setActiveTab, onUploaded }) => {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
 
   const read = async (file) => {
-    const { entries, warnings } = parseUtilizationWorkbook(new Uint8Array(await file.arrayBuffer()), month);
+    const { entries, warnings, daily } = parseUtilizationWorkbook(new Uint8Array(await file.arrayBuffer()), month);
     if (entries.size === 0) throw new Error('No valid records found. Check the Excel file.');
     const list = [...entries.values()];
     const checks = utilizationUploadChecks(list, month, existing);
+    const weekly = daily
+      ? `${daily.people} people · ${daily.weeks} weeks · ${daily.rows.toLocaleString('en-US')} time entries`
+      : 'Not in this file';
     return {
       count: entries.size,
-      summary: checks.summary,
+      summary: [...checks.summary, ['Weekly detail', weekly]],
       warnings: [...warnings, ...checks.warnings],
       payload: [...entries].map(([id, data]) => ({ id, data })),
     };

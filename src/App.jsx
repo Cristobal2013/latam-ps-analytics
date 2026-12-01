@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
-  PanelLeftClose, PanelLeftOpen, History, LogOut, BellRing,
+  PanelLeftClose, PanelLeftOpen, History, LogOut, BellRing, CalendarDays,
 } from 'lucide-react';
 import { api } from './lib/api';
 import { todayStr, fmtDate } from './lib/format';
@@ -16,6 +16,7 @@ const UploadView = lazy(() => import('./views/UploadView'));
 const UploadProjectsView = lazy(() => import('./views/UploadProjectsView'));
 import RegionView from './views/RegionView';
 import GroupedView from './views/GroupedView';
+import WeeklyView from './views/WeeklyView';
 import ProjectsOverview from './views/ProjectsOverview';
 import ProjectsByManagerView from './views/ProjectsByManagerView';
 import AiAssistantView from './views/AiAssistantView';
@@ -32,6 +33,7 @@ const UTILIZATION_TABS = [
   { key: 'regions',   icon: <Earth size={15} />,           label: 'By Region' },
   { key: 'managers',  icon: <Users size={15} />,           label: 'By Manager' },
   { key: 'employees', icon: <FileText size={15} />,        label: 'By Employee' },
+  { key: 'weekly',    icon: <CalendarDays size={15} />,    label: 'Weekly' },
 ];
 
 const PROJECT_TABS = [
@@ -273,12 +275,13 @@ const App = () => {
                   {hoursUpdated && ` · Uploaded ${hoursUpdated}`}
                 </p>
               </div>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {/* La vista semanal tiene sus propios filtros (trimestre, varios managers y personas). */}
+              {activeTab !== 'weekly' && <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 <FilterControl label="Month"    value={selectedMonth}  options={availableMonths} onChange={v => { setSelectedMonth(v); setFilterRegion('All'); setFilterManager('All'); setFilterEmployee('All'); }} />
                 <FilterControl label="Region"   value={filterRegion}   options={regions}         onChange={v => { setFilterRegion(v); setFilterManager('All'); setFilterEmployee('All'); }} />
                 <FilterControl label="Manager"  value={filterManager}  options={managers}        onChange={v => { setFilterManager(v); setFilterEmployee('All'); }} />
                 <FilterControl label="Employee" value={filterEmployee} options={employees}       onChange={setFilterEmployee} />
-              </div>
+              </div>}
             </>
           )}
           {mode === 'projects' && (
@@ -320,6 +323,7 @@ const App = () => {
                 {activeTab === 'regions'   && <RegionView data={filteredData} />}
                 {activeTab === 'managers'  && <GroupedView data={filteredData} groupKey="manager" />}
                 {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail />}
+                {activeTab === 'weekly'    && <WeeklyView data={hoursData} />}
               </>
             )}
             {mode === 'projects' && (

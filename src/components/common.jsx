@@ -45,7 +45,7 @@ export const ExportButton = ({ name, rows, columns, label = 'Export to Excel' })
 );
 
 // Lista desplegable con casillas; sin nada marcado significa "Todos".
-export const MultiSelect = ({ label, selected, options, onChange }) => {
+export const MultiSelect = ({ label, selected, options, onChange, allLabel = 'All managers' }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -93,7 +93,7 @@ export const MultiSelect = ({ label, selected, options, onChange }) => {
               color: !hasSelection ? 'var(--accent)' : 'var(--text-2)',
               background: !hasSelection ? 'var(--accent-dim)' : 'transparent',
               borderBottom: '1px solid var(--border)',
-            }}>All managers</div>
+            }}>{allLabel}</div>
             {options.map(opt => {
               const on = selected.includes(opt);
               return (
