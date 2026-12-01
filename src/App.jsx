@@ -299,7 +299,7 @@ const App = () => {
               </div>
               <div>
                 <h2 style={headerTitle}>AI Assistant</h2>
-                <p style={{ ...headerSub, letterSpacing: undefined }}>Powered by Gemini · Pregunta sobre tus datos</p>
+                <p style={{ ...headerSub, letterSpacing: undefined }}>Pregunta sobre tus datos</p>
               </div>
             </div>
           )}
