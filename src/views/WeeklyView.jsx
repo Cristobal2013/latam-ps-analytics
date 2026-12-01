@@ -14,6 +14,11 @@ const pct = (b, target) => (target > 0 ? (b / target) * 100 : null);
 const th = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.06em', padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap', background: '#F8F7F4' };
 const td = { fontSize: 12, padding: '0 4px', textAlign: 'center', borderTop: '1px solid var(--border)', height: 38 };
 const sticky = { position: 'sticky', left: 0, zIndex: 2 };
+// Un trimestre tiene 14 semanas y no siempre cabe: el nombre queda fijo a la izquierda y
+// Total Q / Attainment fijos a la derecha, para que nunca queden cortados al desplazarse.
+const NAME_W = 200, WEEK_W = 50, TOTAL_W = 64, ATT_W = 70;
+const stickyTotal = { position: 'sticky', right: ATT_W, zIndex: 2, width: TOTAL_W, minWidth: TOTAL_W, boxShadow: 'inset 1px 0 0 var(--border)' };
+const stickyAtt = { position: 'sticky', right: 0, zIndex: 2, width: ATT_W, minWidth: ATT_W };
 
 const Toggle = ({ value, options, onChange }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -45,8 +50,8 @@ const personDetailRows = (row, weeks) => {
         const h = row.cells[wk]?.cat?.[c];
         return <td key={wk} className="font-data" style={{ ...detailCell, color: h ? 'var(--text-2)' : '#D1D5DB' }}>{h ? fmt(h) : '·'}</td>;
       })}
-      <td className="font-data" style={{ ...detailCell, fontWeight: 700 }}>{fmt(cats[c])}</td>
-      <td style={detailCell} />
+      <td className="font-data" style={{ ...detailCell, ...stickyTotal, fontWeight: 700 }}>{fmt(cats[c])}</td>
+      <td style={{ ...detailCell, ...stickyAtt }} />
     </tr>
   ));
 };
@@ -165,20 +170,20 @@ const WeeklyView = ({ refreshKey }) => {
       )}
 
       <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'auto', maxHeight: '70vh' }}>
-        <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', minWidth: 230 + weeks.length * 58 + 150 }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', minWidth: NAME_W + weeks.length * WEEK_W + TOTAL_W + ATT_W }}>
           <thead style={{ position: 'sticky', top: 0, zIndex: 3 }}>
             <tr>
-              <th style={{ ...th, ...sticky, zIndex: 4, textAlign: 'left', paddingLeft: 14, minWidth: 230 }}>Employee · Manager</th>
+              <th style={{ ...th, ...sticky, zIndex: 4, textAlign: 'left', paddingLeft: 14, minWidth: NAME_W, width: NAME_W }}>Employee · Manager</th>
               {weeks.map(w => (
-                <th key={w} style={{ ...th, minWidth: 54 }} title={`Week starting ${w}`}>
+                <th key={w} style={{ ...th, minWidth: WEEK_W, padding: '10px 2px' }} title={`Week starting ${w}`}>
                   <div style={{ color: 'var(--text-2)', fontSize: 11 }}>{weekLabel(w)}</div>
                   <div style={{ fontSize: 8, fontWeight: 600, color: daysPerWeek[w] && daysPerWeek[w] < 5 ? '#B45309' : 'var(--text-3)' }}>
                     {!daysPerWeek[w] ? '—' : daysPerWeek[w] < 5 ? `${daysPerWeek[w]}d loaded` : 'week'}
                   </div>
                 </th>
               ))}
-              <th style={{ ...th, minWidth: 70 }}>Total Q</th>
-              <th style={{ ...th, minWidth: 80 }}>Attainment</th>
+              <th style={{ ...th, ...stickyTotal, zIndex: 4 }}>Total Q</th>
+              <th style={{ ...th, ...stickyAtt, zIndex: 4 }}>Attain.</th>
             </tr>
           </thead>
           <tbody>
@@ -192,8 +197,8 @@ const WeeklyView = ({ refreshKey }) => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <ChevronRight size={12} style={{ color: 'var(--text-3)', transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }} />
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 200 }}>{r.employee}</div>
-                          <div style={{ fontSize: 10, color: 'var(--text-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 200 }}>
+                          <div title={r.employee} style={{ fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: NAME_W - 30 }}>{r.employee}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: NAME_W - 30 }}>
                             {r.manager}{r.isNonBillableTeam ? ' · Non-bill team' : ''}
                           </div>
                         </div>
@@ -210,12 +215,12 @@ const WeeklyView = ({ refreshKey }) => {
                       return (
                         <td key={w} className="font-data" title={title} style={{ ...td, background: cell ? tint(color) : 'transparent', color: cell ? 'var(--text-1)' : '#D1D5DB', fontWeight: 600, lineHeight: 1.1 }}>
                           {cell ? fmt(v) : '—'}
-                          {off >= 4 && <div style={{ fontSize: 8, fontWeight: 700, color: '#6B7280', letterSpacing: '0.02em' }}>{fmt(off)}h off</div>}
+                          {off >= 4 && <div style={{ fontSize: 8, fontWeight: 700, color: '#6B7280', whiteSpace: 'nowrap' }}>{Math.round(off)}h off</div>}
                         </td>
                       );
                     })}
-                    <td className="font-data" style={{ ...td, fontWeight: 800 }}>{fmt(r[metric])}</td>
-                    <td className="font-data" style={{ ...td, fontWeight: 800, color: r.isNonBillableTeam ? 'var(--text-3)' : attainmentColor(att) }}>
+                    <td className="font-data" style={{ ...td, ...stickyTotal, background: 'var(--bg-card)', fontWeight: 800 }}>{fmt(r[metric])}</td>
+                    <td className="font-data" style={{ ...td, ...stickyAtt, background: 'var(--bg-card)', fontWeight: 800, color: r.isNonBillableTeam ? 'var(--text-3)' : attainmentColor(att) }}>
                       {r.isNonBillableTeam || att == null ? '—' : `${att.toFixed(0)}%`}
                     </td>
                   </tr>
@@ -237,8 +242,8 @@ const WeeklyView = ({ refreshKey }) => {
                     </td>
                   );
                 })}
-                <td className="font-data" style={{ ...td, fontWeight: 800, background: '#F8F7F4' }}>{fmt(rows.reduce((s, r) => s + r[metric], 0))}</td>
-                <td className="font-data" style={{ ...td, fontWeight: 800, background: '#F8F7F4', color: attainmentColor(pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.target, 0))) }}>
+                <td className="font-data" style={{ ...td, ...stickyTotal, fontWeight: 800, background: '#F8F7F4' }}>{fmt(rows.reduce((s, r) => s + r[metric], 0))}</td>
+                <td className="font-data" style={{ ...td, ...stickyAtt, fontWeight: 800, background: '#F8F7F4', color: attainmentColor(pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.target, 0))) }}>
                   {(() => { const p = pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.target, 0)); return p == null ? '—' : `${p.toFixed(0)}%`; })()}
                 </td>
               </tr>
