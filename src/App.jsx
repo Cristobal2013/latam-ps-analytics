@@ -117,7 +117,8 @@ const App = () => {
   const utilizationTabs = isAdmin ? UTILIZATION_TABS : UTILIZATION_TABS.filter(t => t.key !== 'upload');
   const projectTabs     = isAdmin ? PROJECT_TABS     : PROJECT_TABS.filter(t => t.key !== 'upload');
 
-  const loadHours    = useCallback(() => api.getDocs('ps_entries_v2').then(setHoursData), []);
+  // Sin el detalle semanal: la vista Weekly lo pide aparte cuando se abre.
+  const loadHours    = useCallback(() => api.getDocs('ps_entries_v2', 'weeks').then(setHoursData), []);
   // El historial es secundario: si falla, el resto de la app carga igual.
   const loadHistory  = useCallback(() => api.getProjectHistory().then(setProjectHistory).catch(err => console.error(err)), []);
   const loadProjects = useCallback(
@@ -125,14 +126,17 @@ const App = () => {
     [loadHistory],
   );
 
+  // Utilización y proyectos cargan en paralelo y cada sección se muestra apenas llegan sus
+  // datos: un proyecto o historial lento no retrasa el panel de utilización.
+  const [projectsLoading, setProjectsLoading] = useState(true);
   useEffect(() => {
     if (!authenticated) return;
-    Promise.all([loadHours(), loadProjects()])
-      .catch(err => {
-        if (err.status === 401) setAuthenticated(false);
-        else setLoadError(err.message);
-      })
-      .finally(() => setLoading(false));
+    const onError = (err) => {
+      if (err.status === 401) setAuthenticated(false);
+      else setLoadError(err.message);
+    };
+    loadHours().catch(onError).finally(() => setLoading(false));
+    loadProjects().catch(onError).finally(() => setProjectsLoading(false));
   }, [authenticated, loadHours, loadProjects]);
 
   const hoursUpdated    = useMemo(() => lastUpload(hoursData, 'timestamp'), [hoursData]);
@@ -323,10 +327,13 @@ const App = () => {
                 {activeTab === 'regions'   && <RegionView data={filteredData} />}
                 {activeTab === 'managers'  && <GroupedView data={filteredData} groupKey="manager" />}
                 {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail />}
-                {activeTab === 'weekly'    && <WeeklyView data={hoursData} />}
+                {activeTab === 'weekly'    && <WeeklyView refreshKey={hoursData} />}
               </>
             )}
-            {mode === 'projects' && (
+            {mode === 'projects' && projectsLoading && (
+              <Loader2 className="animate-spin" size={20} style={{ color: '#A78BFA', margin: '60px auto', display: 'block' }} />
+            )}
+            {mode === 'projects' && !projectsLoading && (
               <>
                 {projectTab === 'overview'  && <ProjectsOverview data={projectsData} onOpenProject={setOpenProject} />}
                 {projectTab === 'alerts'    && <ProjectAlertsView data={projectsData} onOpenProject={setOpenProject} />}

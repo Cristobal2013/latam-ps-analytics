@@ -38,7 +38,8 @@ export const snapshotProjects = async (store, now) => {
   if (!previous.length) return;
   const snap = buildSnapshot(previous, now);
   await store.putDoc(HISTORY_COLLECTION, snap.id, snap.data);
-  const all = (await store.getDocs(HISTORY_COLLECTION)).map(s => s.id).sort();
+  // Solo hacen falta los ids: se piden sin los proyectos, que son lo pesado de cada foto.
+  const all = (await store.getDocsWithout(HISTORY_COLLECTION, 'projects')).map(s => s.id).sort();
   const excess = all.slice(0, Math.max(0, all.length - MAX_SNAPSHOTS));
   if (excess.length) await store.deleteDocs(HISTORY_COLLECTION, excess);
 };

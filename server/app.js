@@ -114,8 +114,15 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
   const checkCollection = (req, res, next) =>
     COLLECTIONS.includes(req.params.name) ? next() : res.status(404).json({ error: 'Unknown collection' });
 
+  // `?without=weeks` deja fuera el detalle semanal, que solo usa la vista Weekly y es lo
+  // que más pesa de cada mes de utilización.
+  const OMITTABLE = ['weeks'];
   app.get('/api/collections/:name', checkCollection, async (req, res, next) => {
-    try { res.json(await store.getDocs(req.params.name)); } catch (err) { next(err); }
+    const { without } = req.query;
+    if (without !== undefined && !OMITTABLE.includes(without)) return res.status(400).json({ error: `without only supports: ${OMITTABLE.join(', ')}` });
+    try {
+      res.json(without ? await store.getDocsWithout(req.params.name, without) : await store.getDocs(req.params.name));
+    } catch (err) { next(err); }
   });
 
   app.post('/api/collections/:name/replace', adminOnly, checkCollection, async (req, res, next) => {

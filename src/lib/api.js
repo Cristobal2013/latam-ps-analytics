@@ -32,7 +32,8 @@ export const api = {
   login: (password) => request('/login', { method: 'POST', body: { password } }),
   logout: () => request('/logout', { method: 'POST' }),
 
-  getDocs: (collection) => request(`/collections/${collection}`),
+  // `without` deja fuera un campo pesado (hoy solo 'weeks', el detalle semanal de utilización).
+  getDocs: (collection, without) => request(`/collections/${collection}${without ? `?without=${without}` : ''}`),
 
   // Reemplaza todos los documentos de la colección que cumplen `where` (todos si se omite).
   replaceDocs: (collection, docs, where) =>

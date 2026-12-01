@@ -166,3 +166,18 @@ test('only the first user turn carries the data context', () => {
   assert.equal(contents[1].role, 'model');
   assert.doesNotMatch(contents[2].parts[0].text, /CTX/);
 });
+
+test('utilization can be read without the weekly detail', async () => {
+  const cookie = await login();
+  await call('/api/collections/ps_entries_v2/replace', cookie, {
+    docs: [{ id: '2030-01_ana', data: { employee: 'Ana', month: '2030-01', billableHours: 10, weeks: { '2029-12-31': { b: 10, t: 10, cat: {} } } } }],
+    where: { month: '2030-01' },
+  });
+  const light = await (await call('/api/collections/ps_entries_v2?without=weeks', cookie)).json();
+  const ana = light.find(d => d.id === '2030-01_ana');
+  assert.equal(ana.billableHours, 10);
+  assert.equal(ana.weeks, undefined);
+  const full = await (await call('/api/collections/ps_entries_v2', cookie)).json();
+  assert.ok(full.find(d => d.id === '2030-01_ana').weeks);
+  assert.equal((await call('/api/collections/ps_entries_v2?without=employee', cookie)).status, 400);
+});

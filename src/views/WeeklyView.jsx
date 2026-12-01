@@ -1,5 +1,6 @@
-import { Fragment, useMemo, useState } from 'react';
-import { ChevronRight, Info } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { ChevronRight, Info, Loader2 } from 'lucide-react';
+import { api } from '../lib/api';
 import { FilterControl, MultiSelect, ExportButton } from '../components/common';
 import { COLOR_OK, COLOR_WARN, COLOR_BAD, COLOR_NONE, ATTAINMENT_OK, ATTAINMENT_WARN, attainmentColor } from '../lib/utilization';
 import {
@@ -50,7 +51,22 @@ const personDetailRows = (row, weeks) => {
   ));
 };
 
-const WeeklyView = ({ data }) => {
+// El resto de la app carga la utilización sin el detalle semanal (es lo que más pesa);
+// esta vista lo pide completo al abrirse y otra vez cuando cambia `refreshKey` (una carga nueva).
+const useEntriesWithWeeks = (refreshKey) => {
+  const [state, setState] = useState({ key: null, data: [], error: null });
+  useEffect(() => {
+    let alive = true;
+    api.getDocs('ps_entries_v2')
+      .then(data => alive && setState({ key: refreshKey, data, error: null }))
+      .catch(err => alive && setState(s => ({ ...s, key: refreshKey, error: err.message })));
+    return () => { alive = false; };
+  }, [refreshKey]);
+  return { data: state.data, loading: state.key !== refreshKey && !state.data.length, error: state.error };
+};
+
+const WeeklyView = ({ refreshKey }) => {
+  const { data, loading, error } = useEntriesWithWeeks(refreshKey);
   const quarters = useMemo(() => quartersWithDetail(data), [data]);
   const [quarterKey, setQuarterKey] = useState(null);
   const [region, setRegion] = useState('All');
@@ -73,6 +89,11 @@ const WeeklyView = ({ data }) => {
   const rows = byManager
     .filter(r => !people.length || people.includes(r.employee))
     .sort((a, b) => a.manager.localeCompare(b.manager) || a.employee.localeCompare(b.employee));
+
+  if (loading) return <Loader2 className="animate-spin" size={20} style={{ color: 'var(--accent)', margin: '60px auto', display: 'block' }} />;
+  if (error && !data.length) {
+    return <p style={{ color: '#991B1B', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '12px 14px', fontSize: 12, fontWeight: 700 }}>Could not load the weekly detail: {error}</p>;
+  }
 
   if (!quarter) {
     return (
