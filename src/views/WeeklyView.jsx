@@ -213,9 +213,8 @@ const WeeklyView = ({ refreshKey }) => {
                         ? `Billable ${fmt(cell.b)} h · logged ${fmt(cell.t)} h · weekly target ${fmt(cell.target)} h (${cell.days} working days)${off ? ` · time off/leave ${fmt(off)} h` : ''}`
                         : 'Month not loaded';
                       return (
-                        <td key={w} className="font-data" title={title} style={{ ...td, background: cell ? tint(color) : 'transparent', color: cell ? 'var(--text-1)' : '#D1D5DB', fontWeight: 600, lineHeight: 1.1 }}>
+                        <td key={w} className="font-data" title={title} style={{ ...td, background: cell ? tint(color) : 'transparent', color: cell ? 'var(--text-1)' : '#D1D5DB', fontWeight: 600 }}>
                           {cell ? fmt(v) : '—'}
-                          {off >= 4 && <div style={{ fontSize: 8, fontWeight: 700, color: '#6B7280', whiteSpace: 'nowrap' }}>{Math.round(off)}h off</div>}
                         </td>
                       );
                     })}
@@ -253,7 +252,7 @@ const WeeklyView = ({ refreshKey }) => {
       </div>
       <p style={{ fontSize: 10, color: 'var(--text-3)', margin: 0 }}>
         Weekly target = the person&apos;s monthly billable target spread over the month&apos;s working days (Mon–Fri), so the weeks add up to the official monthly target.
-        Like the monthly report, it does not discount each person&apos;s time off: &quot;off&quot; marks weeks with 4 h or more of time off or leave. Click a person to see their hours by category.
+        Like the monthly report, it does not discount each person&apos;s time off. Click a person to see their hours by category (time off, leave, internal work…).
       </p>
     </div>
   );
