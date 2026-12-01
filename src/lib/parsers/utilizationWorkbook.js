@@ -4,8 +4,8 @@ import { normalize, parseNumber, columnFinder } from './common.js';
 export const MAX_ROWS = 2500;
 const SHEETS = ['individualutilization', 'nonbillableteam'];
 
-// Reads the utilization workbook for one month.
-// Returns { entries: Map(docId -> entry), warnings: string[] }.
+// Lee el Excel de utilización de un mes.
+// Devuelve { entries: Map(docId -> registro), warnings: string[] }.
 export const parseUtilizationWorkbook = (bytes, month, now = Date.now()) => {
   const wbInfo = XLSX.read(bytes, { type: 'array', bookSheets: true });
   const sheets = wbInfo.SheetNames.filter(s => SHEETS.some(t => normalize(s).includes(t)));
@@ -40,7 +40,7 @@ export const parseUtilizationWorkbook = (bytes, month, now = Date.now()) => {
     const iDept = find('Department', 'department');
     const iUtilP = find('Utilization Target', 'utilizationtarget');
     const iElig = find('Eligible Work Days', 'eligibleworkdays');
-    // Non-billable categories are optional: older reports lack some of them.
+    // Las categorías no facturables son opcionales: a los reportes antiguos les faltan algunas.
     const opt = (...names) => { const { find: f } = columnFinder(aoa[hi]); return f('', ...names); };
     const nb = {
       nbProductIssues: opt('nonbillableproductissues'), nbMigration: opt('nonbillablemigrationupgrade'),

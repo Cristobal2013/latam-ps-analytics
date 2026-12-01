@@ -2,12 +2,12 @@ import { useState, useEffect, useId } from 'react';
 import { CheckCircle2, Search, Loader2, AlertTriangle } from 'lucide-react';
 import { StatusBox } from './common';
 
-// Shared upload flow for both reports: pick a file -> it is read in the browser ->
-// review counts and warnings -> confirm. Nothing reaches the server before the confirm.
+// Flujo de carga común a ambos reportes: elegir archivo -> se lee en el navegador ->
+// revisar cantidades y avisos -> confirmar. Nada llega al servidor antes de confirmar.
 //
-// `read(file)` returns { summary: [[label, value]], warnings: string[], payload, count }.
-// `upload(payload)` sends it and returns the success message.
-// `readKey` re-reads the selected file when it changes (e.g. the report month).
+// `read(file)` devuelve { summary: [[etiqueta, valor]], warnings: string[], payload, count }.
+// `upload(payload)` lo envía y devuelve el mensaje de éxito.
+// `readKey` vuelve a leer el archivo elegido cuando cambia (por ejemplo, el mes del reporte).
 const UploadPanel = ({ icon, accent, accentDim, title, subtitle, fileLabel, buttonLabel, extra, read, readKey, upload, onDone }) => {
   const Icon = icon;
   const inputId = useId();
@@ -27,7 +27,7 @@ const UploadPanel = ({ icon, accent, accentDim, title, subtitle, fileLabel, butt
       .catch(err => { if (live) setStatus({ type: 'error', text: err.message }); })
       .finally(() => { if (live) setBusy(false); });
     return () => { live = false; };
-  // `read` changes every render; the file and readKey are what decide a re-read.
+  // `read` cambia en cada render; lo que decide volver a leer es el archivo y readKey.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, readKey]);
 

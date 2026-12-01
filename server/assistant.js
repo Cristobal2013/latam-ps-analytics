@@ -84,7 +84,7 @@ REGLAS CRÍTICAS:
 ${dataContext}
 === FIN DE DATOS ===`;
 
-// The data context rides on the first user turn, as Gemini's generateContent expects.
+// El contexto de datos va en el primer turno del usuario, como espera generateContent de Gemini.
 export const buildGeminiContents = (messages, dataContext) => messages.map((m, i) => {
   if (m.role !== 'user') return { role: 'model', parts: [{ text: m.content }] };
   const text = i === 0

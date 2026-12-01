@@ -44,7 +44,7 @@ test('the Salesforce export is read with text dates and booleans', () => {
   assert.equal(p1.uploadedAt, 42);
   assert.equal(docs.get('P-2').finalGoLiveDate, '2026-01-20');
   assert.equal(docs.get('P-2').contractedHoursRem, -5);
-  // Optional columns missing from this small file are reported, not silently empty.
+  // Las columnas opcionales que faltan en este archivo chico se avisan, no quedan vacías en silencio.
   assert.match(warnings.join('\n'), /Columns not found \(left empty\): .*Mandate Name/);
   assert.doesNotMatch(warnings.join('\n'), /Important columns/);
 });

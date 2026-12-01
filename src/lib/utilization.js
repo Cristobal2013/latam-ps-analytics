@@ -1,6 +1,6 @@
-// Utilization = billable ÷ available hours; attainment = billable ÷ target hours.
-// Only the billable team counts: people from the "Non Billable Team" sheet are
-// listed, and their non-billable hours are shown, but they never move the percentages.
+// Utilización = horas facturables ÷ horas disponibles; attainment = facturables ÷ horas meta.
+// Solo cuenta el equipo facturable: las personas de la hoja "Non Billable Team" se
+// listan y se muestran sus horas no facturables, pero nunca mueven los porcentajes.
 
 export const NB_CATEGORIES = [
   { key: 'nbSovosInternal',     label: 'Sovos Internal' },
@@ -22,7 +22,7 @@ const ratio = (part, whole) => (whole > 0 ? (part / whole) * 100 : null);
 
 export const sumOf = (rows, key) => rows.reduce((s, d) => s + (d[key] || 0), 0);
 
-// Totals for a set of entries. `util` and `attainment` are null when there is no denominator.
+// Totales de un grupo de registros. `util` y `attainment` son null si no hay denominador.
 export const summarize = (rows) => {
   let billable = 0, available = 0, target = 0, total = 0;
   const people = new Set();
@@ -37,8 +37,8 @@ export const summarize = (rows) => {
   return { billable, available, target, total, headcount: people.size, util: ratio(billable, available), attainment: ratio(billable, target) };
 };
 
-// Colours. Attainment = billable ÷ target, so 100% means "on target" whatever
-// that person's target is (75% for most, 30–65% for some roles).
+// Colores. Attainment = facturables ÷ meta, así que 100% significa "en la meta" sea cual
+// sea la meta de esa persona (75% para la mayoría, 30–65% para algunos roles).
 export const ATTAINMENT_OK = 100;
 export const ATTAINMENT_WARN = 85;
 export const COLOR_OK = '#00bcff', COLOR_WARN = '#FFB800', COLOR_BAD = '#F87171', COLOR_NONE = '#9CA3AF';
@@ -47,11 +47,11 @@ export const attainmentColor = (pct) => (
   pct == null ? COLOR_NONE : pct >= ATTAINMENT_OK ? COLOR_OK : pct >= ATTAINMENT_WARN ? COLOR_WARN : COLOR_BAD
 );
 
-// Without a target in the file, fall back to the general 75% utilization goal.
+// Si el archivo no trae meta, se usa la meta general de 75% de utilización.
 const DEFAULT_TARGET = 75;
 
-// Utilization is judged against the group's own target: target hours ÷ available
-// hours, i.e. the personal targets weighted by hours. For one person it is their target.
+// La utilización se compara con la meta propia del grupo: horas meta ÷ horas disponibles,
+// es decir, las metas personales ponderadas por horas. Para una persona es su propia meta.
 export const targetUtil = (s) => (s.target > 0 && s.available > 0 ? (s.target / s.available) * 100 : null);
 
 export const utilColor = (s) => {
@@ -61,7 +61,7 @@ export const utilColor = (s) => {
 
 export const isOver100 = (s) => s.util != null && s.util > 100;
 
-// One summary per group, in first-seen order. Each keeps its entries in `items`.
+// Un resumen por grupo, en el orden en que aparecen. Cada uno guarda sus registros en `items`.
 export const summarizeBy = (rows, keyOf) => {
   const groups = new Map();
   for (const d of rows) {

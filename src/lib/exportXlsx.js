@@ -1,10 +1,10 @@
 import * as XLSX from 'xlsx';
 import { todayStr } from './format.js';
 
-// Builds a sheet from objects. `columns` is [[header, value(row)], ...].
+// Arma una hoja a partir de objetos. `columns` es [[encabezado, valor(fila)], ...].
 export const toSheetRows = (rows, columns) => rows.map(r => Object.fromEntries(columns.map(([h, get]) => [h, get(r) ?? ''])));
 
-// Downloads the rows as an .xlsx file named `<name>-<today>.xlsx`.
+// Descarga las filas como un archivo .xlsx llamado `<name>-<hoy>.xlsx`.
 export const downloadXlsx = (name, rows, columns) => {
   const ws = XLSX.utils.json_to_sheet(toSheetRows(rows, columns));
   ws['!cols'] = columns.map(([h]) => ({ wch: Math.max(10, h.length + 2) }));

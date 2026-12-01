@@ -2,7 +2,7 @@ import { HEALTH_COLOR, PHASE_COLOR, isLive, overdueDays, hoursUsed, hoursUsedPct
 import { dayDiff, fmtUsd } from '../lib/format';
 
 export const ROW_COLUMNS = '20px 80px minmax(0,1fr) 120px 90px minmax(0,1fr) 90px 110px 90px';
-// Below this width the table scrolls sideways instead of squeezing the text columns.
+// Bajo este ancho la tabla se desplaza hacia el lado en vez de apretar las columnas de texto.
 const ROW_MIN_WIDTH = 980;
 
 const headerLabel = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em' };
@@ -18,12 +18,12 @@ export const ProjectHeader = ({ valueLabel = 'Value (USD)', padding = '8px 20px'
   </div>
 );
 
-// `nested` is the denser variant used inside the By Manager accordion.
+// `nested` es la variante más compacta que se usa dentro del acordeón By Manager.
 export const ProjectRow = ({ p, today, nested = false, isLast = false, onOpen }) => {
   const hrsUsed = hoursUsed(p);
   const pct     = hoursUsedPct(p);
   const goLive  = p.targetGoLiveDate;
-  // Same rule as the Overdue KPI and the alerts: a live project is never overdue.
+  // Misma regla que el KPI Overdue y las alertas: un proyecto en vivo nunca está atrasado.
   const late     = overdueDays(p, today);
   const daysLeft = goLive && !isLive(p) ? dayDiff(today, goLive) : null;
   const soon     = !late && daysLeft !== null && daysLeft >= 0 && daysLeft <= 30;

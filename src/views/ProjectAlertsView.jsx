@@ -7,8 +7,8 @@ import { todayStr } from '../lib/format';
 const LEVEL_COLOR = { red: '#DC2626', amber: '#D97706' };
 const ROW = '14px 76px minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,0.8fr) minmax(0,0.8fr) 14px';
 
-// Every project that raises an alert, grouped by kind of alert, to review
-// the whole backlog at once instead of opening projects one by one.
+// Todos los proyectos con alguna alerta, agrupados por tipo de alerta, para revisar
+// el backlog completo de una vez en vez de abrir los proyectos uno por uno.
 const ProjectAlertsView = ({ data, onOpenProject }) => {
   const [type,     setType]     = useState('all');
   const [level,    setLevel]    = useState('All');
@@ -16,11 +16,11 @@ const ProjectAlertsView = ({ data, onOpenProject }) => {
   const [search,   setSearch]   = useState('');
   const today = todayStr();
 
-  // One row per (project, alert).
+  // Una fila por cada (proyecto, alerta).
   const all = useMemo(() => data.flatMap(p => projectAlerts(p, today).map(a => ({ p, ...a }))), [data, today]);
   const allManagers = useMemo(() => uniqueSorted(data, 'projectOwnerManager'), [data]);
 
-  // Filters other than the alert type: the cards show counts for these.
+  // Filtros distintos del tipo de alerta: las tarjetas muestran las cantidades según estos.
   const scoped = useMemo(() => all.filter(a =>
     (level === 'All' || a.level === level.toLowerCase()) &&
     (managers.length === 0 || managers.includes(a.p.projectOwnerManager)) &&

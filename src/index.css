@@ -18,13 +18,13 @@
   color: var(--text-1);
 }
 
-/* ── Number display ────────────────────────────── */
+/* ── Números ───────────────────────────────────── */
 .font-data {
   font-family: 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Fade-up entrance ───────────────────────────── */
+/* ── Entrada con desvanecido hacia arriba ──────── */
 .animate-in {
   animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -34,7 +34,7 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Staggered card grid ────────────────────────── */
+/* ── Grilla de tarjetas escalonada ─────────────── */
 .card-grid > *:nth-child(1) { animation-delay: 0ms;   }
 .card-grid > *:nth-child(2) { animation-delay: 55ms;  }
 .card-grid > *:nth-child(3) { animation-delay: 110ms; }
@@ -43,12 +43,12 @@
 .card-grid > *:nth-child(6) { animation-delay: 275ms; }
 .card-grid > * { opacity: 0; animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
-/* ── Progress bar glow ──────────────────────────── */
+/* ── Brillo de la barra de progreso ────────────── */
 .bar-glow {
   box-shadow: 0 0 10px var(--accent-glow);
 }
 
-/* ── Sidebar nav item ───────────────────────────── */
+/* ── Ítem del menú lateral ─────────────────────── */
 .nav-item {
   position: relative;
   transition: color 0.15s, background 0.15s;
@@ -71,7 +71,7 @@
   box-shadow: 2px 0 8px rgba(0,188,255,0.45);
 }
 
-/* ── Stat card hover lift ───────────────────────── */
+/* ── Tarjeta que se eleva al pasar el mouse ────── */
 .stat-card {
   border-top: 2px solid transparent;
   transition: border-color 0.2s, transform 0.2s cubic-bezier(0.16,1,0.3,1), box-shadow 0.2s;
@@ -82,7 +82,7 @@
   box-shadow: 0 10px 28px -6px rgba(10,14,51,0.12);
 }
 
-/* ── Chart tooltip ──────────────────────────────── */
+/* ── Tooltip de gráficos ───────────────────────── */
 .recharts-tooltip-wrapper .recharts-default-tooltip {
   border-radius: 10px !important;
   border: 1px solid var(--border) !important;
@@ -90,15 +90,15 @@
   font-family: 'Outfit', sans-serif !important;
 }
 
-/* ── Scrollbar ──────────────────────────────────── */
+/* ── Barra de desplazamiento ───────────────────── */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #C5D0E0; border-radius: 4px; }
 
-/* ── Sidebar scrollbar darker ───────────────────── */
+/* ── Barra de desplazamiento del menú, más oscura  */
 aside::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.10); }
 
-/* ── Two-column rows that stack on narrow screens ─ */
+/* ── Filas de dos columnas que se apilan en pantallas angostas ─ */
 .split-320, .split-260, .split-half { display: grid; }
 .split-320  { grid-template-columns: minmax(0, 1fr) 320px; }
 .split-260  { grid-template-columns: minmax(0, 1fr) 260px; }
@@ -107,15 +107,15 @@ aside::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.10); }
   .split-320, .split-260, .split-half { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ── Six KPI tiles: one row, or two even rows of three ── */
+/* ── Seis KPI: una fila, o dos filas parejas de tres ── */
 .kpi-6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 1300px) { .kpi-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px)  { .kpi-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* ── Select ─────────────────────────────────────── */
+/* ── Listas desplegables ───────────────────────── */
 select { appearance: none; -webkit-appearance: none; }
 
-/* ── Pulse dot (AI assistant typing indicator) ──── */
+/* ── Punto que late (el asistente está escribiendo) */
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
   50%       { opacity: 0.4; }
@@ -124,6 +124,6 @@ select { appearance: none; -webkit-appearance: none; }
   animation: pulse-dot 2s ease-in-out infinite;
 }
 
-/* ── Collapsed sidebar: icons only ──────────────── */
+/* ── Menú lateral contraído: solo íconos ───────── */
 .nav-label { transition: opacity 0.15s ease; }
 .sidebar-rail .nav-label { opacity: 0; }

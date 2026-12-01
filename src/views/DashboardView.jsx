@@ -18,10 +18,10 @@ const DashboardView = ({ data }) => {
 
   const stats = useMemo(() => {
     const s = summarize(data);
-    // People over 100% in a given month (billed more than their available hours).
+    // Personas sobre 100% en un mes (facturaron más que sus horas disponibles).
     const over100 = data.filter(d => isBillableTeam(d) && isOver100(summarize([d]))).length;
     const months = new Set(data.map(d => d.month)).size;
-    // Non-billable hours include the Non Billable Team, unlike the percentages.
+    // Las horas no facturables incluyen al Non Billable Team, a diferencia de los porcentajes.
     return {
       ...s, over100, months, nonBill: sumOf(data, 'nonBillableHours'),
       utilColor: utilColor(s), targetUtil: targetUtil(s), util: s.util ?? 0, attainment: s.attainment ?? 0,

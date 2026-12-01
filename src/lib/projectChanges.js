@@ -1,13 +1,13 @@
-// Compares the current backlog with an earlier snapshot of it.
-// `current` is the list of project docs; `baseline` maps project id -> the
-// compact fields stored in the snapshot (see server/history.js).
+// Compara el backlog actual con una foto anterior.
+// `current` es la lista de proyectos; `baseline` relaciona id de proyecto -> los
+// campos resumidos que guarda la foto (ver server/history.js).
 
 import { dayDiff } from './format.js';
 
 const HEALTH_RANK = { Green: 0, Yellow: 1, Red: 2 };
 
-// `since` (YYYY-MM-DD, the baseline's upload date) keeps go-lives that happened
-// before the baseline out of "went live" when the baseline lacked the date.
+// `since` (YYYY-MM-DD, fecha de carga de la foto) deja fuera de "went live" los go-live
+// que ocurrieron antes de la foto cuando a la foto le faltaba la fecha.
 export const compareProjects = (current, baseline, since) => {
   const out = {
     added: [], removed: [], healthWorse: [], healthBetter: [], stateChanged: [],
@@ -40,7 +40,7 @@ export const compareProjects = (current, baseline, since) => {
     }
     if (!before.isEscalated && p.isEscalated) out.newlyEscalated.push({ p });
 
-    // Remaining hours only drop when hours are logged; a budget increase can raise them.
+    // Las horas restantes solo bajan cuando se registran horas; un aumento de presupuesto puede subirlas.
     const burned = (Number(before.contractedHoursRem) || 0) - (Number(p.contractedHoursRem) || 0);
     if (burned > 0 && Number(before.budgetedHours) === Number(p.budgetedHours)) {
       out.hoursBurned.push({ p, hours: burned });

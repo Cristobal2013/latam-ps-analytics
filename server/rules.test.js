@@ -8,7 +8,7 @@ import { summarize, summarizeBy, utilColor, attainmentColor, targetUtil, isOver1
 const today = '2026-11-30';
 
 test('todayStr uses the local calendar date, not UTC', () => {
-  // 23:30 local time on 30 Nov must stay the 30th whatever the UTC date is.
+  // Las 23:30 hora local del 30 de noviembre deben seguir siendo día 30, sea cual sea la fecha UTC.
   assert.equal(todayStr(new Date(2026, 10, 30, 23, 30)), '2026-11-30');
   assert.equal(dayDiff('2026-11-01', '2026-11-30'), 29);
   assert.equal(dayDiff('2026-11-30', '2026-11-01'), -29);
@@ -101,13 +101,13 @@ test('attainment is judged against 100%, not against 75%', () => {
 });
 
 test('utilization colour follows each person\'s own target', () => {
-  // A 30%-target role at 35% is on target; a 75%-target consultant at 70% is not.
+  // Un rol con meta 30% que está en 35% cumple; un consultor con meta 75% que está en 70% no.
   const lowTarget = summarize([{ employee: 'x', billableHours: 56, availableHours: 160, targetHours: 48 }]);
   const normal = summarize([{ employee: 'y', billableHours: 112, availableHours: 160, targetHours: 120 }]);
   assert.equal(Math.round(targetUtil(lowTarget)), 30);
   assert.equal(utilColor(lowTarget), COLOR_OK);
   assert.equal(utilColor(normal), COLOR_WARN);
-  // No target in the file: fall back to 75%.
+  // Sin meta en el archivo: se usa 75%.
   assert.equal(utilColor(summarize([{ employee: 'z', billableHours: 120, availableHours: 160 }])), COLOR_OK);
   assert.equal(isOver100(summarize([{ employee: 'w', billableHours: 170, availableHours: 160 }])), true);
 });

@@ -2,8 +2,8 @@ import * as XLSX from 'xlsx';
 import { columnFinder } from './common.js';
 import { excelDateToStr } from '../projects.js';
 
-// Salesforce "PS Backlog" export -> one doc per Project ID.
-// Each field: [label shown in warnings, accepted header names...].
+// Export "PS Backlog" de Salesforce -> un documento por Project ID.
+// Cada campo: [etiqueta que se muestra en los avisos, nombres de columna aceptados...].
 const TEXT = {
   accountName: ['Account Name', 'accountname'], accountSegment: ['Account Segment', 'accountsegment'],
   projectName: ['Project Name', 'projectprojectname', 'projectname'],
@@ -33,7 +33,7 @@ const FLAGS = {
   isEscalated: ['Is Project Escalated', 'isprojectescalated'], kpmgAssigned: ['KPMG Assigned', 'kpmgassigned'],
   excludeFromBilling: ['Exclude from Billing', 'excludefrombilling'], isv: ['ISV', 'isv'],
 };
-// Without these the main screens and alerts are wrong, so they get their own warning.
+// Sin estas las pantallas principales y las alertas salen mal, por eso tienen su propio aviso.
 const KEY_FIELDS = ['projectState', 'health', 'targetGoLiveDate', 'finalGoLiveDate', 'budgetedHours', 'contractedHoursRem', 'projectOwner'];
 
 export const parseProjectsWorkbook = (bytes, now = Date.now()) => {

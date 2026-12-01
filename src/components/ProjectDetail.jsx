@@ -30,7 +30,7 @@ const Section = ({ title, children }) => (
   </section>
 );
 
-// How the project looked in each earlier upload, newest first.
+// Cómo estaba el proyecto en cada carga anterior, la más nueva primero.
 const HistoryTable = ({ p, timeline }) => {
   if (timeline === null) return <p style={{ fontSize: 11, color: 'var(--text-3)', margin: 0 }}>Loading…</p>;
   const rows = [{ label: 'Current', s: p }, ...timeline.map(s => ({ label: (s.takenAt || '').slice(0, 10), s }))];
@@ -70,7 +70,7 @@ const HistoryTable = ({ p, timeline }) => {
 };
 
 const ProjectDetail = ({ project: p, today, onClose }) => {
-  // null while loading; the panel is remounted per project (keyed by id).
+  // null mientras carga; el panel se vuelve a montar por proyecto (key = id).
   const [timeline, setTimeline] = useState(null);
 
   useEffect(() => {

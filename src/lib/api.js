@@ -10,8 +10,8 @@ const request = async (path, { method = 'GET', body } = {}, attempt = 0) => {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    // No answer at all (server restarting, connection dropped). Reads are safe to
-    // repeat; uploads are not retried so they can never be sent twice.
+    // Sin respuesta (el servidor se está reiniciando o se cortó la conexión). Las lecturas se
+    // pueden repetir sin riesgo; las cargas no se reintentan para que nunca se envíen dos veces.
     if (method === 'GET' && attempt < RETRY_DELAYS_MS.length) {
       await new Promise(r => setTimeout(r, RETRY_DELAYS_MS[attempt]));
       return request(path, { method, body }, attempt + 1);
@@ -34,15 +34,15 @@ export const api = {
 
   getDocs: (collection) => request(`/collections/${collection}`),
 
-  // Replaces every doc in the collection that matches `where` (all docs when omitted).
+  // Reemplaza todos los documentos de la colección que cumplen `where` (todos si se omite).
   replaceDocs: (collection, docs, where) =>
     request(`/collections/${collection}/replace`, { method: 'POST', body: { docs, where } }),
 
-  // Earlier project backlogs, newest first, without their projects: [{ id, takenAt, count }].
+  // Backlogs anteriores, el más nuevo primero, sin sus proyectos: [{ id, takenAt, count }].
   getProjectHistory: () => request('/projects/history'),
-  // One earlier backlog: { id, takenAt, count, projects: { [projectId]: fields } }.
+  // Un backlog anterior: { id, takenAt, count, projects: { [projectId]: campos } }.
   getSnapshot: (id) => request(`/projects/history/${encodeURIComponent(id)}`),
-  // One project across earlier backlogs, newest first: [{ takenAt, ...fields }].
+  // Un proyecto a lo largo de los backlogs anteriores, el más nuevo primero: [{ takenAt, ...campos }].
   getProjectTimeline: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/history`),
 
   askAssistant: (messages, context) => request('/assistant', { method: 'POST', body: { messages, context } }),

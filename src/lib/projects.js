@@ -11,28 +11,28 @@ export const PHASE_COLOR = {
 
 const PRE_LIVE_PHASES = ['Initiation', 'Design', 'Build', 'Test', 'Cutover'];
 
-// The rules below are the single definition used by KPIs, lists, alerts and the
-// detail panel, so every screen counts the same projects.
+// Estas reglas son la única definición que usan los KPI, las listas, las alertas y el
+// panel de detalle, para que todas las pantallas cuenten los mismos proyectos.
 
 export const isLive = (p) => !!p.finalGoLiveDate;
 
-// Hours used and % of budget; null when the project has no budget.
+// Horas usadas y % del presupuesto; null si el proyecto no tiene presupuesto.
 export const hoursUsed = (p) => (p.budgetedHours > 0 ? p.budgetedHours - (p.contractedHoursRem || 0) : null);
 export const hoursUsedPct = (p) => (p.budgetedHours > 0 ? (hoursUsed(p) / p.budgetedHours) * 100 : null);
 
 export const isOutOfHours = (p) => p.budgetedHours > 0 && (p.contractedHoursRem || 0) <= 0;
 
-// Days past the target go-live for an Active project that has not gone live; 0 otherwise.
+// Días de atraso respecto del go-live objetivo, para un proyecto Active que no ha salido en vivo; si no, 0.
 export const overdueDays = (p, today) => (
   p.projectState === 'Active' && !isLive(p) && p.targetGoLiveDate && p.targetGoLiveDate < today
     ? dayDiff(p.targetGoLiveDate, today) : 0
 );
 export const isOverdue = (p, today) => overdueDays(p, today) > 0;
 
-// Same thresholds as the alerts: amber from 90% of the budget, red from 100%.
+// Mismos umbrales que las alertas: amarillo desde 90% del presupuesto, rojo desde 100%.
 export const hoursColor = (pct) => (pct >= 100 ? '#F87171' : pct >= 90 ? '#FFB800' : '#00bcff');
 
-// Columns for "Export to Excel": [header, value(project)].
+// Columnas para "Export to Excel": [encabezado, valor(proyecto)].
 export const PROJECT_EXPORT_COLUMNS = [
   ['Project ID', p => p.projectId || p.id],
   ['Account', p => p.accountName],
@@ -50,10 +50,10 @@ export const PROJECT_EXPORT_COLUMNS = [
   ['Escalated', p => (p.isEscalated ? 'Yes' : 'No')],
 ];
 
-// Distinct non-empty values of a field, sorted, for filter dropdowns.
+// Valores distintos y no vacíos de un campo, ordenados, para los filtros.
 export const uniqueSorted = (projects, key) => [...new Set(projects.map(p => p[key]).filter(Boolean))].sort();
 
-// Case-insensitive text search over the given fields.
+// Búsqueda de texto en los campos indicados, sin distinguir mayúsculas.
 export const SEARCH_FIELDS = ['accountName', 'projectName', 'projectId'];
 export const matchesSearch = (p, query, fields = SEARCH_FIELDS) => {
   if (!query) return true;
@@ -61,8 +61,8 @@ export const matchesSearch = (p, query, fields = SEARCH_FIELDS) => {
   return fields.some(f => p[f]?.toLowerCase().includes(q));
 };
 
-// Kinds of alert, in the order the Alerts page shows them. `data` marks the ones
-// that are fixed by updating Salesforce rather than by working on the project.
+// Tipos de alerta, en el orden en que los muestra la página Alerts. `data` marca las que
+// se resuelven actualizando Salesforce y no trabajando en el proyecto.
 export const ALERT_TYPES = [
   { code: 'escalated',    label: 'Escalated' },
   { code: 'overdue',      label: 'Go-live overdue' },
@@ -77,7 +77,7 @@ export const ALERT_TYPES = [
   { code: 'livePhase',    label: 'Live, pre-live phase',    data: true },
 ];
 
-// Reasons a project needs attention, most serious first.
+// Motivos por los que un proyecto necesita atención, el más grave primero.
 export const projectAlerts = (p, today) => {
   const alerts = [];
   const add = (code, level, text) => alerts.push({ code, level, text });
@@ -102,7 +102,7 @@ export const projectAlerts = (p, today) => {
   }
   if (active && !live && !p.targetGoLiveDate) add('noTarget', 'amber', 'No target go-live date in Salesforce');
 
-  // Already live: the project should be wrapping up, not lingering as Active.
+  // Ya está en vivo: el proyecto debería estar cerrándose, no seguir como Active.
   if (active && live) {
     const liveDays = dayDiff(p.finalGoLiveDate, today);
     if (liveDays > 30) {
@@ -114,8 +114,8 @@ export const projectAlerts = (p, today) => {
   return alerts;
 };
 
-// Returns YYYY-MM-DD. Accepts Excel serial numbers, ISO dates and the
-// M/D/YYYY text that the Salesforce export writes.
+// Devuelve YYYY-MM-DD. Acepta números de serie de Excel, fechas ISO y el
+// texto M/D/YYYY que escribe el export de Salesforce.
 export const excelDateToStr = (v) => {
   if (typeof v === 'number' && v > 0) {
     return new Date(Math.round((v - 25569) * 86400 * 1000)).toISOString().split('T')[0];

@@ -7,7 +7,7 @@ import { compareProjects } from '../lib/projectChanges';
 import { HEALTH_COLOR } from '../lib/projects';
 import { fmtDate, fmtHours as hrs } from '../lib/format';
 
-// Each category: which list it shows and how to describe one change.
+// Cada categoría: qué lista muestra y cómo describir un cambio.
 const CATEGORIES = [
   { key: 'healthWorse',     label: 'Health worse',      color: '#F87171', icon: TrendingDown,   describe: c => `${c.from} → ${c.to}` },
   { key: 'goLivePostponed', label: 'Go-live postponed', color: '#FB923C', icon: CalendarClock,  describe: c => `${c.from} → ${c.to} (+${c.days} d)` },
@@ -24,7 +24,7 @@ const CATEGORIES = [
 
 const ROW = '14px 76px minmax(0,1.4fr) minmax(0,1fr) minmax(0,0.8fr) 14px';
 
-// Snapshots already downloaded, kept while the page is open (they never change).
+// Fotos ya descargadas, guardadas mientras la página esté abierta (nunca cambian).
 const snapshotCache = new Map();
 
 const ProjectChangesView = ({ data, history, onOpenProject }) => {
@@ -52,7 +52,7 @@ const ProjectChangesView = ({ data, history, onOpenProject }) => {
     return ts ? new Date(ts).toISOString() : null;
   }, [data]);
 
-  // Only compare once the snapshot for the selected date has arrived.
+  // Solo compara cuando ya llegó la foto de la fecha elegida.
   const ready = snapshot && baseline && snapshot.id === baseline.id;
   const changes = useMemo(() => {
     if (!ready) return null;

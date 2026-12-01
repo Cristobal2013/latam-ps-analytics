@@ -1,10 +1,10 @@
-// Before each project upload replaces the backlog, the previous backlog is kept
-// as a snapshot so the app can show what changed between uploads.
+// Antes de que cada carga de proyectos reemplace el backlog, el backlog anterior se guarda
+// como foto, para que la app pueda mostrar qué cambió entre cargas.
 
 export const HISTORY_COLLECTION = 'ps_projects_history';
 export const MAX_SNAPSHOTS = 52;
 
-// Only the fields the change report and the project history need.
+// Solo los campos que necesitan el reporte de cambios y el historial del proyecto.
 export const HISTORY_FIELDS = [
   'accountName', 'projectName', 'projectOwner', 'projectOwnerManager',
   'projectState', 'health', 'healthIssue', 'currentPhase', 'onHoldReason',
@@ -12,13 +12,13 @@ export const HISTORY_FIELDS = [
   'isEscalated', 'bookingValue',
 ];
 
-// The snapshot id is the day that backlog was uploaded: several uploads on the
-// same day keep only the last one, so they don't use up the 52 slots.
+// El id de la foto es el día en que se cargó ese backlog: si hay varias cargas el
+// mismo día queda solo la última, para no gastar los 52 espacios.
 const DAY_MS = 864e5;
 
 export const buildSnapshot = (docs, now = Date.now()) => {
-  // Ignore timestamps that are missing, invalid or in the future (a bad value
-  // would make toISOString throw and block every later upload).
+  // Ignora fechas que faltan, son inválidas o están en el futuro (un valor malo
+  // haría fallar toISOString y bloquearía todas las cargas siguientes).
   const uploadedAt = docs.reduce((max, d) => {
     const ts = Number(d.uploadedAt);
     return Number.isFinite(ts) && ts > 0 && ts <= now + DAY_MS && ts > max ? ts : max;
@@ -45,13 +45,13 @@ export const snapshotProjects = async (store, now) => {
 
 const newestFirst = (a, b) => b.takenAt.localeCompare(a.takenAt);
 
-// Dates and counts only; the projects come with getSnapshot.
+// Solo fechas y cantidades; los proyectos vienen con getSnapshot.
 export const listSnapshots = async (store) =>
   (await store.getDocsWithout(HISTORY_COLLECTION, 'projects')).sort(newestFirst);
 
 export const getSnapshot = (store, id) => store.getDoc(HISTORY_COLLECTION, id);
 
-// One project across all snapshots: [{ takenAt, ...fields }], newest first.
+// Un proyecto a lo largo de todas las fotos: [{ takenAt, ...campos }], la más nueva primero.
 export const projectHistory = async (store, projectId) => {
   const [entries, meta] = await Promise.all([
     store.getNested(HISTORY_COLLECTION, 'projects', projectId),

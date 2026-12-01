@@ -10,7 +10,7 @@ export const REGION_COLORS = {
 
 export const NB_COLORS = ['#00bcff','#FFB800','#A78BFA','#FB923C','#F472B6','#38BDF8','#4ADE80','#F87171','#FBBF24','#818CF8','#6B7280'];
 
-// Sovos fiscal year starts in July: 2025-07 belongs to FY26.
+// El año fiscal de Sovos parte en julio: 2025-07 pertenece al FY26.
 export const fiscalYear = (month) => {
   if (!month) return null;
   const [y, m] = month.split('-').map(Number);

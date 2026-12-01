@@ -24,11 +24,11 @@ const sameSecret = (a, b) => {
   return crypto.timingSafeEqual(ha, hb);
 };
 
-// Failed logins allowed per IP within the window before answering 429.
+// Logins fallidos permitidos por IP dentro de la ventana antes de responder 429.
 const MAX_FAILED_LOGINS = 10;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
-// Roles: "viewer" (APP_PASSWORD) only reads; "admin" (ADMIN_PASSWORD) can also upload.
+// Roles: "viewer" (APP_PASSWORD) solo lee; "admin" (ADMIN_PASSWORD) además puede cargar datos.
 const ROLES = ['viewer', 'admin'];
 
 export const createApp = ({ store, password, adminPassword, sessionSecret, geminiKey, staticDir, secureCookie = false, fetchImpl, now = Date.now }) => {
@@ -36,16 +36,16 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
   if (!sessionSecret || sessionSecret.length < 16) throw new Error('SESSION_SECRET is required (at least 16 characters)');
   if (adminPassword && adminPassword === password) throw new Error('ADMIN_PASSWORD must be different from APP_PASSWORD');
 
-  // The key mixes in both passwords, so changing either one logs everyone out.
+  // La llave mezcla ambas contraseñas: si se cambia cualquiera, se cierran todas las sesiones.
   const signingKey = crypto.createHash('sha256').update(`${sessionSecret}\0${password}\0${adminPassword || ''}`).digest();
   const sign = (payload) => crypto.createHmac('sha256', signingKey).update(payload).digest('hex');
 
-  // Token: "<issuedAt>.<nonce>.<role>.<signature>", valid for one week.
+  // Token: "<issuedAt>.<nonce>.<role>.<signature>", válido por una semana.
   const newSessionToken = (role) => {
     const payload = `${now()}.${crypto.randomBytes(16).toString('hex')}.${role}`;
     return `${payload}.${sign(payload)}`;
   };
-  // Returns the session's role, or null when there is no valid session.
+  // Devuelve el rol de la sesión, o null si no hay una sesión válida.
   const sessionRole = (req) => {
     const token = readCookie(req, COOKIE);
     if (!token) return null;
@@ -76,7 +76,7 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
 
   const app = express();
   app.disable('x-powered-by');
-  // Replit puts one proxy in front of the app; this makes req.ip the real client address.
+  // Replit pone un proxy delante de la app; con esto req.ip es la dirección real del cliente.
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '25mb' }));
 
@@ -128,7 +128,7 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
     }
     try {
       if (req.params.name === 'ps_projects_v1') {
-        // History is a convenience: a failed snapshot must never block the upload.
+        // El historial es un extra: si falla la foto, la carga igual debe seguir.
         await snapshotProjects(store, now()).catch(err => console.error('Project snapshot failed:', err));
       }
       await store.replaceDocs(req.params.name, docs, where);
@@ -173,7 +173,7 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
     app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(staticDir, 'index.html')));
   }
 
-  // Express only treats a 4-argument function as an error handler.
+  // Express solo trata como manejador de errores a una función de 4 argumentos.
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     console.error(err);

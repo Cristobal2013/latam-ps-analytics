@@ -31,7 +31,7 @@ export const SearchBox = ({ value, onChange, placeholder, width = 200 }) => (
   </div>
 );
 
-// Loads the Excel writer only when someone exports, so it does not slow the first load.
+// Carga el generador de Excel solo cuando alguien exporta, para no hacer más lenta la primera carga.
 export const ExportButton = ({ name, rows, columns, label = 'Export to Excel' }) => (
   <button disabled={!rows.length} title={`Download ${rows.length} rows as .xlsx`}
     onClick={async () => { const { downloadXlsx } = await import('../lib/exportXlsx'); downloadXlsx(name, rows, columns); }}
@@ -44,7 +44,7 @@ export const ExportButton = ({ name, rows, columns, label = 'Export to Excel' })
   </button>
 );
 
-// Dropdown with checkboxes; an empty selection means "All".
+// Lista desplegable con casillas; sin nada marcado significa "Todos".
 export const MultiSelect = ({ label, selected, options, onChange }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);

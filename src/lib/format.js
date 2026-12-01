@@ -1,11 +1,11 @@
-// Date and number helpers shared by every view.
+// Funciones de fechas y números que usan todas las vistas.
 
 const pad = (n) => String(n).padStart(2, '0');
 
-// Local calendar date as YYYY-MM-DD. Not UTC: in Chile, 22:00 is still today.
+// Fecha local como YYYY-MM-DD. No UTC: en Chile, a las 22:00 sigue siendo hoy.
 export const todayStr = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-// Whole days from one YYYY-MM-DD date to another; negative when `to` is earlier.
+// Días completos entre dos fechas YYYY-MM-DD; negativo si `to` es anterior.
 export const dayDiff = (from, to) => Math.round((new Date(to) - new Date(from)) / 864e5);
 
 export const fmtHours = (n) => (n || n === 0 ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 }) : '—');

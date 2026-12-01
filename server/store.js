@@ -1,6 +1,6 @@
 import pg from 'pg';
 
-// Firestore-shaped storage: one row per document, its fields kept as JSON.
+// Almacenamiento al estilo Firestore: una fila por documento, con sus campos en JSON.
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS docs (
     collection TEXT  NOT NULL,
@@ -13,13 +13,13 @@ const SCHEMA = `
 
 const INSERT_CHUNK = 500;
 
-// Replit's PostgreSQL closes idle connections and suspends when nobody uses it.
-// pg reports that as an 'error' event on the pool; with no listener Node treats it
-// as fatal and the whole server restarts, cutting off any request in flight.
+// El PostgreSQL de Replit cierra las conexiones inactivas y se suspende cuando nadie lo usa.
+// pg lo informa como un evento 'error' en el pool; sin un listener, Node lo trata como
+// fatal y se reinicia todo el servidor, cortando las peticiones en curso.
 export const onIdleClientError = (err) => console.error('PostgreSQL dropped an idle connection (ignored):', err.message);
 
 export const createPgStore = (connectionString) => {
-  // Close our idle connections first (30 s) so the database rarely has to.
+  // Cerramos primero nuestras conexiones inactivas (30 s), así la base casi nunca tiene que hacerlo.
   const pool = new pg.Pool({ connectionString, idleTimeoutMillis: 30_000, keepAlive: true });
   pool.on('error', onIdleClientError);
 
@@ -33,8 +33,8 @@ export const createPgStore = (connectionString) => {
       return rows.map(r => ({ ...r.data, id: r.id }));
     },
 
-    // Deletes the matching docs and inserts the new ones in a single transaction,
-    // so readers never see a half-replaced month.
+    // Borra los documentos que coinciden e inserta los nuevos en una sola transacción,
+    // para que nadie vea un mes reemplazado a medias.
     async replaceDocs(collection, docs, where = {}) {
       const client = await pool.connect();
       try {
@@ -72,13 +72,13 @@ export const createPgStore = (connectionString) => {
       return rows[0] ? { ...rows[0].data, id: rows[0].id } : null;
     },
 
-    // Every doc without one (large) top-level field.
+    // Todos los documentos sin un campo de primer nivel (grande).
     async getDocsWithout(collection, field) {
       const { rows } = await pool.query('SELECT id, data - $2::text AS data FROM docs WHERE collection = $1', [collection, field]);
       return rows.map(r => ({ ...r.data, id: r.id }));
     },
 
-    // data[field][key] of every doc that has it: [{ id, value }].
+    // data[field][key] de cada documento que lo tenga: [{ id, value }].
     async getNested(collection, field, key) {
       const { rows } = await pool.query(
         'SELECT id, data->$2::text->$3::text AS value FROM docs WHERE collection = $1 AND data->$2::text ? $3::text',
@@ -105,7 +105,7 @@ export const createPgStore = (connectionString) => {
   };
 };
 
-// Same interface, kept in memory. Used by the tests.
+// Misma interfaz, guardada en memoria. La usan las pruebas.
 export const createMemoryStore = () => {
   const data = new Map();
   const col = (name) => {

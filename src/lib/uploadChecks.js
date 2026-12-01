@@ -1,5 +1,5 @@
-// Sanity checks shown before an upload is confirmed: they compare the file with
-// what is already loaded, to catch a wrong month or a report with the wrong people.
+// Revisiones que se muestran antes de confirmar una carga: comparan el archivo con
+// lo que ya está cargado, para detectar un mes equivocado o un reporte con otras personas.
 
 const fmt = (n) => n.toLocaleString('en-US');
 
@@ -14,7 +14,7 @@ const peopleByRegion = (rows) => {
   return new Map([...map].map(([r, s]) => [r, s.size]));
 };
 
-// A region whose headcount moves by at least 10 people and 50% is worth a look.
+// Vale la pena revisar una región cuya dotación cambia en al menos 10 personas y 50%.
 const bigChange = (before, after) => Math.abs(after - before) >= 10 && (after > before * 1.5 || after < before / 1.5);
 
 export const utilizationUploadChecks = (entries, month, existing) => {
@@ -32,7 +32,7 @@ export const utilizationUploadChecks = (entries, month, existing) => {
   const sameMonth = existing.filter(d => d.month === month).length;
   if (sameMonth) warnings.push(`${month} already has ${fmt(sameMonth)} records. They will be replaced by this file.`);
 
-  // Compare with the closest earlier month that is loaded.
+  // Compara con el mes anterior más cercano que esté cargado.
   const earlier = [...new Set(existing.map(d => d.month))].filter(m => m && m < month).sort().pop();
   if (earlier) {
     const before = peopleByRegion(existing.filter(d => d.month === earlier));

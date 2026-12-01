@@ -1,9 +1,9 @@
-// Loads the utilization and project data from a backup folder into PostgreSQL.
+// Carga los datos de utilización y de proyectos desde una carpeta de respaldo a PostgreSQL.
 //
 //   npm run import:data -- <folder>
 //
-// The folder must hold ps_entries_v2.json and ps_projects_v1.json (lists of { id, ...fields }).
-// Each collection is replaced as a whole, so the script can be re-run safely.
+// La carpeta debe tener ps_entries_v2.json y ps_projects_v1.json (listas de { id, ...campos }).
+// Cada colección se reemplaza completa, así que el script se puede volver a correr sin problema.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createPgStore } from '../server/store.js';

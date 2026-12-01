@@ -11,7 +11,7 @@ import ProjectDetail from './components/ProjectDetail';
 import ProjectChangesView from './views/ProjectChangesView';
 import LoginView from './views/LoginView';
 import DashboardView from './views/DashboardView';
-// Upload screens (and the Excel reader they pull in) only load for the admin, when opened.
+// Las pantallas de carga (y el lector de Excel que usan) solo se cargan para el admin, al abrirlas.
 const UploadView = lazy(() => import('./views/UploadView'));
 const UploadProjectsView = lazy(() => import('./views/UploadProjectsView'));
 import RegionView from './views/RegionView';
@@ -52,7 +52,7 @@ const readPinned = () => {
   try { return localStorage.getItem('sidebarPinned') !== 'false'; } catch { return true; }
 };
 
-// Date of the most recent upload, from the timestamp each record carries.
+// Fecha de la carga más reciente, según la marca de tiempo que trae cada registro.
 const lastUpload = (rows, key) => {
   const ts = rows.reduce((max, d) => Math.max(max, Number(d[key]) || 0), 0);
   return ts ? fmtDate(new Date(ts).toISOString()) : null;
@@ -94,7 +94,7 @@ const App = () => {
     const next = !sidebarPinned;
     setSidebarPinned(next);
     setSidebarHover(false);
-    try { localStorage.setItem('sidebarPinned', String(next)); } catch { /* private mode */ }
+    try { localStorage.setItem('sidebarPinned', String(next)); } catch { /* modo privado */ }
   };
 
   const [selectedMonth,  setSelectedMonth]  = useState('All');
@@ -111,12 +111,12 @@ const App = () => {
     window.location.reload();
   };
 
-  // Upload tabs only exist for the admin; the server enforces the same rule.
+  // Las pestañas de carga solo existen para el admin; el servidor aplica la misma regla.
   const utilizationTabs = isAdmin ? UTILIZATION_TABS : UTILIZATION_TABS.filter(t => t.key !== 'upload');
   const projectTabs     = isAdmin ? PROJECT_TABS     : PROJECT_TABS.filter(t => t.key !== 'upload');
 
   const loadHours    = useCallback(() => api.getDocs('ps_entries_v2').then(setHoursData), []);
-  // History is secondary: if it fails, the rest of the app still loads.
+  // El historial es secundario: si falla, el resto de la app carga igual.
   const loadHistory  = useCallback(() => api.getProjectHistory().then(setProjectHistory).catch(err => console.error(err)), []);
   const loadProjects = useCallback(
     () => Promise.all([api.getDocs('ps_projects_v1').then(setProjectsData), loadHistory()]),
@@ -186,7 +186,7 @@ const App = () => {
   return (
     <div className="flex h-screen overflow-hidden" style={{ background: 'var(--bg-app)', fontFamily: 'Outfit, sans-serif' }}>
 
-      {/* When unpinned the sidebar shrinks to an icon rail and slides open over the content on hover. */}
+      {/* Sin fijar, el menú lateral se reduce a una franja de íconos y se despliega sobre el contenido al pasar el mouse. */}
       <div className="shrink-0" style={{ width: sidebarPinned ? SIDEBAR_OPEN : SIDEBAR_RAIL, position: 'relative', transition: 'width 0.2s ease' }}>
       <aside className={`flex flex-col overflow-y-auto overflow-x-hidden ${sidebarOpen ? '' : 'sidebar-rail'}`}
         onMouseEnter={() => !sidebarPinned && setSidebarHover(true)}
