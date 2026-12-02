@@ -32,11 +32,12 @@ const MODES = [
 
 const UTILIZATION_TABS = [
   { key: 'dashboard', icon: <LayoutDashboard size={15} />, label: 'Dashboard' },
-  { key: 'upload',    icon: <Upload size={15} />,          label: 'Upload Report' },
   { key: 'regions',   icon: <Earth size={15} />,           label: 'By Region' },
   { key: 'managers',  icon: <Users size={15} />,           label: 'By Manager' },
   { key: 'employees', icon: <FileText size={15} />,        label: 'By Employee' },
   { key: 'weekly',    icon: <CalendarDays size={15} />,    label: 'Weekly' },
+  // La carga va siempre al final del menú (igual que en Projects).
+  { key: 'upload',    icon: <Upload size={15} />,          label: 'Upload Report' },
 ];
 
 const PROJECT_TABS = [
