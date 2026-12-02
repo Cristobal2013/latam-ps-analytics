@@ -10,6 +10,12 @@ import {
 const MONTH_NAME = (m) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fmt = (n) => (n == null ? '—' : Number.isInteger(Math.round(n * 10) / 10) ? String(Math.round(n)) : n.toFixed(1));
 const pct = (b, target) => (target > 0 ? (b / target) * 100 : null);
+const fmtPct = (p) => (p == null ? '—' : `${Math.round(p)}%`);
+const HOURS_PER_DAY = 8;
+// Base del porcentaje: los facturables contra la meta semanal; todo lo registrado contra la
+// jornada completa de la semana (días hábiles × 8 h).
+const base = (cell, metric) => (!cell ? 0 : metric === 'b' ? cell.target : cell.days * HOURS_PER_DAY);
+const sumBase = (cells, metric) => cells.reduce((s, c) => s + base(c, metric), 0);
 
 const th = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.06em', padding: '10px 6px', textAlign: 'center', whiteSpace: 'nowrap', background: '#F8F7F4' };
 const td = { fontSize: 12, padding: '0 4px', textAlign: 'center', borderTop: '1px solid var(--border)', height: 38 };
@@ -20,9 +26,9 @@ const NAME_W = 200, WEEK_W = 50, TOTAL_W = 64, ATT_W = 70;
 const stickyTotal = { position: 'sticky', right: ATT_W, zIndex: 2, width: TOTAL_W, minWidth: TOTAL_W, boxShadow: 'inset 1px 0 0 var(--border)' };
 const stickyAtt = { position: 'sticky', right: 0, zIndex: 2, width: ATT_W, minWidth: ATT_W };
 
-const Toggle = ({ value, options, onChange }) => (
+const Toggle = ({ label, value, options, onChange }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-    <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 }}>Hours</span>
+    <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 }}>{label}</span>
     <div style={{ display: 'flex', background: '#fff', border: '1px solid var(--border)', borderRadius: 8, padding: 2 }}>
       {options.map(o => (
         <button key={o.key} onClick={() => onChange(o.key)} style={{
@@ -36,7 +42,9 @@ const Toggle = ({ value, options, onChange }) => (
 
 // Desglose de una persona: una fila por categoría, con sus horas por semana.
 const detailCell = { ...td, height: 28, fontSize: 11, background: '#FBFAF7' };
-const personDetailRows = (row, weeks) => {
+// En modo % cada categoría se muestra como parte de la jornada de la semana (días × 8 h).
+const personDetailRows = (row, weeks, asPct) => {
+  const show = (h, cells) => (asPct ? fmtPct(pct(h, sumBase(cells, 't'))) : fmt(h));
   const cats = {};
   for (const wk of weeks) for (const [c, h] of Object.entries(row.cells[wk]?.cat || {})) cats[c] = (cats[c] || 0) + h;
   const order = Object.keys(cats).sort((a, b) => (a === 'Billable' ? -1 : b === 'Billable' ? 1 : cats[b] - cats[a]));
@@ -48,9 +56,9 @@ const personDetailRows = (row, weeks) => {
       <td style={{ ...detailCell, ...sticky, textAlign: 'left', paddingLeft: 34, fontWeight: 600, color: c === 'Billable' ? 'var(--text-1)' : 'var(--text-2)' }}>{c}</td>
       {weeks.map(wk => {
         const h = row.cells[wk]?.cat?.[c];
-        return <td key={wk} className="font-data" style={{ ...detailCell, color: h ? 'var(--text-2)' : '#D1D5DB' }}>{h ? fmt(h) : '·'}</td>;
+        return <td key={wk} className="font-data" style={{ ...detailCell, color: h ? 'var(--text-2)' : '#D1D5DB' }}>{h ? show(h, [row.cells[wk]]) : '·'}</td>;
       })}
-      <td className="font-data" style={{ ...detailCell, ...stickyTotal, fontWeight: 700 }}>{fmt(cats[c])}</td>
+      <td className="font-data" style={{ ...detailCell, ...stickyTotal, fontWeight: 700 }}>{show(cats[c], Object.values(row.cells))}</td>
       <td style={{ ...detailCell, ...stickyAtt }} />
     </tr>
   ));
@@ -78,6 +86,8 @@ const WeeklyView = ({ refreshKey }) => {
   const [managers, setManagers] = useState([]);
   const [people, setPeople] = useState([]);
   const [metric, setMetric] = useState('b');
+  const [unit, setUnit] = useState('pct');
+  const asPct = unit === 'pct';
   const [open, setOpen] = useState(null);
 
   const quarter = quarters.find(q => q.key === quarterKey) || quarters[0];
@@ -117,15 +127,28 @@ const WeeklyView = ({ refreshKey }) => {
   // Días hábiles cargados por semana (cualquier persona), para marcar semanas parciales.
   const daysPerWeek = Object.fromEntries(weeks.map(w => [w, Math.max(0, ...allRows.map(r => r.cells[w]?.days || 0))]));
 
-  const value = (cell) => (cell ? cell[metric] : null);
-  const total = (w) => rows.reduce((s, r) => s + (r.cells[w]?.[metric] || 0), 0);
+  // Valor que se muestra: horas, o porcentaje de horas sobre su base (meta o jornada).
+  const show = (cells) => {
+    const h = cells.reduce((s, c) => s + (c?.[metric] || 0), 0);
+    return asPct ? fmtPct(pct(h, sumBase(cells.filter(Boolean), metric))) : fmt(h);
+  };
+  const rowCells = (r) => Object.values(r.cells);
+  // En % de facturables el equipo no facturable (sin meta) queda fuera del total, como en Attain.
+  const footRows = asPct && metric === 'b' ? rows.filter(r => !r.isNonBillableTeam) : rows;
+  const total = (w) => show(footRows.map(r => r.cells[w]).filter(Boolean));
   const billTeam = rows.filter(r => !r.isNonBillableTeam);
   const teamCell = (w) => ({ b: billTeam.reduce((s, r) => s + (r.cells[w]?.b || 0), 0), target: billTeam.reduce((s, r) => s + (r.cells[w]?.target || 0), 0) });
   const tint = (color) => (metric === 'b' && color !== COLOR_NONE ? `${color}26` : 'transparent');
 
   const exportColumns = [
     ['Employee', r => r.employee], ['Manager', r => r.manager], ['Region', r => r.region],
-    ...weeks.map(w => [`Week ${weekLabel(w)}`, r => (r.cells[w] ? Math.round(r.cells[w][metric] * 100) / 100 : '')]),
+    ...weeks.map(w => [`Week ${weekLabel(w)}${asPct ? ' %' : ''}`, r => {
+      const c = r.cells[w];
+      if (!c) return '';
+      if (!asPct) return Math.round(c[metric] * 100) / 100;
+      const p = pct(c[metric], base(c, metric));
+      return p == null ? '' : Math.round(p * 10) / 10;
+    }]),
     [metric === 'b' ? 'Billable Q' : 'Total Q', r => Math.round(r[metric] * 100) / 100],
     ['Target billable Q', r => Math.round(r.target * 100) / 100],
     ['Attainment Q %', r => { const p = pct(r.b, r.target); return p == null ? '' : Math.round(p * 10) / 10; }],
@@ -138,7 +161,8 @@ const WeeklyView = ({ refreshKey }) => {
         <FilterControl label="Region" value={region} options={regions} onChange={v => { setRegion(v); setManagers([]); setPeople([]); }} />
         <MultiSelect label="Manager" selected={managers} options={managerOptions} onChange={v => { setManagers(v); setPeople([]); }} />
         <MultiSelect label="Employee" selected={people} options={peopleOptions} onChange={setPeople} allLabel="All people" />
-        <Toggle value={metric} onChange={setMetric} options={[{ key: 'b', label: 'Billable' }, { key: 't', label: 'All logged' }]} />
+        <Toggle label="Hours" value={metric} onChange={setMetric} options={[{ key: 'b', label: 'Billable' }, { key: 't', label: 'All logged' }]} />
+        <Toggle label="Show" value={unit} onChange={setUnit} options={[{ key: 'pct', label: '%' }, { key: 'h', label: 'Hours' }]} />
         <div style={{ marginLeft: 'auto' }}>
           <ExportButton name={`weekly-${quarter.key}`} rows={rows} columns={exportColumns} />
         </div>
@@ -206,7 +230,6 @@ const WeeklyView = ({ refreshKey }) => {
                     </td>
                     {weeks.map(w => {
                       const cell = r.cells[w];
-                      const v = value(cell);
                       const color = weekColor(cell, r.isNonBillableTeam);
                       const off = timeOffHours(cell);
                       const title = cell
@@ -214,16 +237,16 @@ const WeeklyView = ({ refreshKey }) => {
                         : 'Month not loaded';
                       return (
                         <td key={w} className="font-data" title={title} style={{ ...td, background: cell ? tint(color) : 'transparent', color: cell ? 'var(--text-1)' : '#D1D5DB', fontWeight: 600 }}>
-                          {cell ? fmt(v) : '—'}
+                          {cell ? show([cell]) : '—'}
                         </td>
                       );
                     })}
-                    <td className="font-data" style={{ ...td, ...stickyTotal, background: 'var(--bg-card)', fontWeight: 800 }}>{fmt(r[metric])}</td>
+                    <td className="font-data" style={{ ...td, ...stickyTotal, background: 'var(--bg-card)', fontWeight: 800 }}>{show(rowCells(r))}</td>
                     <td className="font-data" style={{ ...td, ...stickyAtt, background: 'var(--bg-card)', fontWeight: 800, color: r.isNonBillableTeam ? 'var(--text-3)' : attainmentColor(att) }}>
                       {r.isNonBillableTeam || att == null ? '—' : `${att.toFixed(0)}%`}
                     </td>
                   </tr>
-                  {isOpen && personDetailRows(r, weeks)}
+                  {isOpen && personDetailRows(r, weeks, asPct)}
                 </Fragment>
               );
             })}
@@ -237,11 +260,11 @@ const WeeklyView = ({ refreshKey }) => {
                   const has = rows.some(r => r.cells[w]);
                   return (
                     <td key={w} className="font-data" title={has ? `Team billable ${fmt(tc.b)} h vs target ${fmt(tc.target)} h` : ''} style={{ ...td, fontWeight: 800, background: has && metric === 'b' ? `linear-gradient(${attainmentColor(pct(tc.b, tc.target))}33, ${attainmentColor(pct(tc.b, tc.target))}33), #F8F7F4` : '#F8F7F4', color: has ? 'var(--text-1)' : '#D1D5DB' }}>
-                      {has ? fmt(total(w)) : '—'}
+                      {has ? total(w) : '—'}
                     </td>
                   );
                 })}
-                <td className="font-data" style={{ ...td, ...stickyTotal, fontWeight: 800, background: '#F8F7F4' }}>{fmt(rows.reduce((s, r) => s + r[metric], 0))}</td>
+                <td className="font-data" style={{ ...td, ...stickyTotal, fontWeight: 800, background: '#F8F7F4' }}>{show(footRows.flatMap(rowCells))}</td>
                 <td className="font-data" style={{ ...td, ...stickyAtt, fontWeight: 800, background: '#F8F7F4', color: attainmentColor(pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.target, 0))) }}>
                   {(() => { const p = pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.target, 0)); return p == null ? '—' : `${p.toFixed(0)}%`; })()}
                 </td>
@@ -252,7 +275,8 @@ const WeeklyView = ({ refreshKey }) => {
       </div>
       <p style={{ fontSize: 10, color: 'var(--text-3)', margin: 0 }}>
         Weekly target = the person&apos;s monthly billable target spread over the month&apos;s working days (Mon–Fri), so the weeks add up to the official monthly target.
-        Like the monthly report, it does not discount each person&apos;s time off. Click a person to see their hours by category (time off, leave, internal work…).
+        Like the monthly report, it does not discount each person&apos;s time off. In %, billable hours are shown against the weekly target and all logged hours
+        (and each category when you click a person) against a full week of {HOURS_PER_DAY} h per working day.
       </p>
     </div>
   );
