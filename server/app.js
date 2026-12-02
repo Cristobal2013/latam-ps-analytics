@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { buildDataContext, askGemini } from './assistant.js';
 import { snapshotProjects, listSnapshots, getSnapshot, projectHistory } from './history.js';
+import { buildBackup, backupError, restoreBackup, getBackupStatus, recordBackup } from './backup.js';
 
 export const COLLECTIONS = ['ps_entries_v2', 'ps_projects_v1'];
 const COOKIE = 'ps_session';
@@ -78,7 +79,11 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
   app.disable('x-powered-by');
   // Replit pone un proxy delante de la app; con esto req.ip es la dirección real del cliente.
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '25mb' }));
+  // La restauración de un respaldo trae toda la base (con el historial de proyectos), así que
+  // usa su propio límite, más alto; el resto de la API se queda en 25 MB.
+  const RESTORE_PATH = '/api/backup/restore';
+  const smallJson = express.json({ limit: '25mb' });
+  app.use((req, res, next) => (req.path === RESTORE_PATH ? next() : smallJson(req, res, next)));
 
   const cookieFlags = `Path=/; HttpOnly; SameSite=Strict${secureCookie ? '; Secure' : ''}`;
 
@@ -109,7 +114,7 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
     return req.role ? next() : res.status(401).json({ error: 'Not authenticated' });
   });
   const adminOnly = (req, res, next) =>
-    (req.role === 'admin' ? next() : res.status(403).json({ error: 'Solo el administrador puede cargar datos.' }));
+    (req.role === 'admin' ? next() : res.status(403).json({ error: 'Solo el administrador puede cargar o respaldar datos.' }));
 
   const checkCollection = (req, res, next) =>
     COLLECTIONS.includes(req.params.name) ? next() : res.status(404).json({ error: 'Unknown collection' });
@@ -140,6 +145,28 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
       }
       await store.replaceDocs(req.params.name, docs, where);
       res.json({ replaced: docs.length });
+    } catch (err) { next(err); }
+  });
+
+  // Respaldo: descarga de toda la base en un JSON (y se anota la fecha) y restauración desde uno.
+  app.get('/api/backup/status', adminOnly, async (req, res, next) => {
+    try { res.json(await getBackupStatus(store)); } catch (err) { next(err); }
+  });
+
+  app.get('/api/backup', adminOnly, async (req, res, next) => {
+    try {
+      const backup = await buildBackup(store, COLLECTIONS, now());
+      await recordBackup(store, backup);
+      res.setHeader('Content-Disposition', `attachment; filename="ps-analytics-backup-${backup.createdAt.slice(0, 10)}.json"`);
+      res.json(backup);
+    } catch (err) { next(err); }
+  });
+
+  app.post(RESTORE_PATH, adminOnly, express.json({ limit: '200mb' }), async (req, res, next) => {
+    const error = backupError(req.body, COLLECTIONS);
+    if (error) return res.status(400).json({ error });
+    try {
+      res.json({ restored: await restoreBackup(store, req.body) });
     } catch (err) { next(err); }
   });
 

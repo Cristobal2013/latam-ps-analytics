@@ -4,7 +4,7 @@ import {
 } from 'recharts';
 import { UserCheck, Clock, Activity, Target, CheckCircle2, AlertCircle } from 'lucide-react';
 import { REGION_COLORS, NB_COLORS } from '../lib/constants';
-import { EmptyState } from '../components/common';
+import { EmptyState, Delta } from '../components/common';
 import { NB_CATEGORIES, isBillableTeam, summarize, summarizeBy, sumOf, utilColor, attainmentColor, targetUtil, isOver100 } from '../lib/utilization';
 
 const CHART_KEYS = {
@@ -13,8 +13,15 @@ const CHART_KEYS = {
   employee: d => d.employee || 'N/A',
 };
 
-const DashboardView = ({ data }) => {
+// Las cifras de las tarjetas del mes anterior, para las flechas ▲▼.
+const kpiValues = (rows) => {
+  const s = summarize(rows);
+  return { headcount: s.headcount, total: s.total, util: s.util, attainment: s.attainment, billable: s.billable, nonBill: sumOf(rows, 'nonBillableHours') };
+};
+
+const DashboardView = ({ data, compare }) => {
   const [chartView, setChartView] = useState('employee');
+  const prev = useMemo(() => (compare ? kpiValues(compare.data) : null), [compare]);
 
   const stats = useMemo(() => {
     const s = summarize(data);
@@ -47,15 +54,16 @@ const DashboardView = ({ data }) => {
 
   if (!data.length) return <EmptyState />;
 
+  // `key` es el campo de kpiValues con que se compara; `deltaUnit` 'pp' para porcentajes.
   const kpis = [
-    { label: 'Headcount',    value: stats.headcount,             unit: '',  icon: <UserCheck size={16} />,    accent: '#00bcff' },
-    { label: 'Logged Hours', value: stats.total.toFixed(0),      unit: 'h', icon: <Clock size={16} />,        accent: '#6B7280' },
-    { label: 'Utilization',  value: stats.util.toFixed(1),       unit: '%', icon: <Activity size={16} />,     accent: stats.utilColor,
+    { label: 'Headcount',    value: stats.headcount,             unit: '',  icon: <UserCheck size={16} />,    accent: '#00bcff', key: 'headcount', deltaUnit: '' },
+    { label: 'Logged Hours', value: stats.total.toFixed(0),      unit: 'h', icon: <Clock size={16} />,        accent: '#6B7280', key: 'total', deltaUnit: 'h' },
+    { label: 'Utilization',  value: stats.util.toFixed(1),       unit: '%', icon: <Activity size={16} />,     accent: stats.utilColor, key: 'util', deltaUnit: 'pp',
       note: stats.targetUtil ? `Target ${stats.targetUtil.toFixed(1)}%` : null },
-    { label: 'Attainment',   value: stats.attainment.toFixed(1), unit: '%', icon: <Target size={16} />,       accent: attainmentColor(stats.attainment),
+    { label: 'Attainment',   value: stats.attainment.toFixed(1), unit: '%', icon: <Target size={16} />,       accent: attainmentColor(stats.attainment), key: 'attainment', deltaUnit: 'pp',
       note: stats.over100 ? `${stats.over100} ${stats.months > 1 ? 'person-months' : 'people'} over 100% util.` : 'Billable ÷ target' },
-    { label: 'Billable',     value: stats.billable.toFixed(0),   unit: 'h', icon: <CheckCircle2 size={16} />, accent: '#00bcff' },
-    { label: 'Non-Billable', value: stats.nonBill.toFixed(0),    unit: 'h', icon: <AlertCircle size={16} />,  accent: '#FFB800' },
+    { label: 'Billable',     value: stats.billable.toFixed(0),   unit: 'h', icon: <CheckCircle2 size={16} />, accent: '#00bcff', key: 'billable', deltaUnit: 'h' },
+    { label: 'Non-Billable', value: stats.nonBill.toFixed(0),    unit: 'h', icon: <AlertCircle size={16} />,  accent: '#FFB800', key: 'nonBill', deltaUnit: 'h' },
   ];
 
   const tooltipStyle = { fontFamily: 'Outfit, sans-serif', borderRadius: 10, border: '1px solid var(--border)', fontSize: 12 };
@@ -78,6 +86,11 @@ const DashboardView = ({ data }) => {
               <span className="font-data" style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: 'var(--text-1)', letterSpacing: '-0.02em' }}>{kpi.value}</span>
               <span className="font-data" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-3)' }}>{kpi.unit}</span>
             </div>
+            {prev && (
+              <span style={{ marginTop: -6, fontSize: 10, color: 'var(--text-3)' }}>
+                <Delta now={Number(stats[kpi.key])} prev={prev[kpi.key]} unit={kpi.deltaUnit} month={compare.month} size={11} /> vs {compare.month}
+              </span>
+            )}
             {kpi.note && <span style={{ fontSize: 10, fontWeight: 600, color: kpi.accent, marginTop: -6 }}>{kpi.note}</span>}
           </div>
         ))}

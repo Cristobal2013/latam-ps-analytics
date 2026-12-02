@@ -12,7 +12,7 @@ Dashboard de utilización y proyectos de Professional Services LATAM.
 |---|---|
 | `DATABASE_URL` | La crea Replit al agregar la base PostgreSQL. |
 | `APP_PASSWORD` | Contraseña de **solo lectura**: ve todo, pero no puede cargar reportes. |
-| `ADMIN_PASSWORD` | Contraseña de **administrador**: además puede cargar reportes (Upload Report y Upload Projects). Debe ser distinta de `APP_PASSWORD`. Si falta, nadie puede cargar. |
+| `ADMIN_PASSWORD` | Contraseña de **administrador**: además puede cargar reportes (Upload Report y Upload Projects) y descargar o restaurar respaldos. Debe ser distinta de `APP_PASSWORD`. Si falta, nadie puede cargar. |
 | `SESSION_SECRET` | Obligatorio, 16 caracteres o más al azar. Firma las sesiones (duran 7 días). |
 | `GEMINI_API_KEY` | Clave de Google AI Studio para el AI Assistant. Sin ella, el resto funciona igual. |
 
@@ -25,6 +25,13 @@ Dashboard de utilización y proyectos de Professional Services LATAM.
 5. **Run** para probar y luego **Publish** (Autoscale). El build y el arranque ya están en `.replit`.
 
 La base de desarrollo y la de producción de Replit son distintas: si se publica, hay que correr el paso 4 también contra la base de producción (o subir los reportes de nuevo desde la app).
+
+## Respaldo
+
+Replit es la única copia en línea. El admin tiene en el menú lateral **Backup**:
+
+- **Download backup** descarga toda la base (`ps_entries_v2`, `ps_projects_v1` y `ps_projects_history`) en un `.json`. Guardarlo fuera del repositorio (p. ej. OneDrive): tiene datos de empleados. El servidor anota la fecha en `ps_meta`, y el menú marca **Due** si no hay respaldo, si tiene más de 7 días o si hubo una carga después.
+- **Restore from a backup** reemplaza todo con el contenido del archivo. Antes descarga automáticamente una copia de lo que hay, por si hay que volver atrás. Funciona contra la base en que corre la app (en la publicada, la de producción).
 
 ## Desarrollo local
 

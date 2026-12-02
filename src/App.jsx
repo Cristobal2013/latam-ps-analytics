@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
-  PanelLeftClose, PanelLeftOpen, History, LogOut, BellRing, CalendarDays,
+  PanelLeftClose, PanelLeftOpen, History, LogOut, BellRing, CalendarDays, DatabaseBackup,
 } from 'lucide-react';
 import { api } from './lib/api';
+import { backupIsStale } from './lib/backup';
 import { todayStr, fmtDate } from './lib/format';
+import { previousMonth } from './lib/utilization';
 import ProjectAlertsView from './views/ProjectAlertsView';
 import { FilterControl } from './components/common';
 import ProjectDetail from './components/ProjectDetail';
@@ -14,6 +16,7 @@ import DashboardView from './views/DashboardView';
 // Las pantallas de carga (y el lector de Excel que usan) solo se cargan para el admin, al abrirlas.
 const UploadView = lazy(() => import('./views/UploadView'));
 const UploadProjectsView = lazy(() => import('./views/UploadProjectsView'));
+const BackupView = lazy(() => import('./views/BackupView'));
 import RegionView from './views/RegionView';
 import GroupedView from './views/GroupedView';
 import WeeklyView from './views/WeeklyView';
@@ -58,6 +61,16 @@ const readPinned = () => {
 const lastUpload = (rows, key) => {
   const ts = rows.reduce((max, d) => Math.max(max, Number(d[key]) || 0), 0);
   return ts ? fmtDate(new Date(ts).toISOString()) : null;
+};
+
+// Una línea arriba de cada vista que dice contra qué mes son las flechas ▲▼ (o cómo verlas).
+const CompareNote = ({ month, compare, multipleMonths }) => {
+  let text = null;
+  if (compare) text = <>▲▼ compared with <strong>{compare.month}</strong> (same filters) · percentages in points (pp)</>;
+  else if (month === 'All' && multipleMonths) text = 'Pick a month to compare it with the previous one.';
+  else if (month !== 'All') text = `No data for ${previousMonth(month)} to compare with.`;
+  if (!text) return null;
+  return <p style={{ fontSize: 11, color: 'var(--text-3)', margin: '0 0 14px', fontWeight: 500 }}>{text}</p>;
 };
 
 const NavList =({ items, active, onSelect }) => items.map(item => (
@@ -139,6 +152,15 @@ const App = () => {
     loadProjects().catch(onError).finally(() => setProjectsLoading(false));
   }, [authenticated, loadHours, loadProjects]);
 
+  // Respaldo (solo admin): la fecha del último decide si se marca el menú como pendiente.
+  const [backupStatus, setBackupStatus] = useState(null);
+  const loadBackupStatus = useCallback(() => api.backupStatus().then(setBackupStatus).catch(err => console.error(err)), []);
+  useEffect(() => { if (authenticated && isAdmin) loadBackupStatus(); }, [authenticated, isAdmin, loadBackupStatus]);
+  const lastUploadTs = useMemo(() => Math.max(
+    0, ...hoursData.map(d => Number(d.timestamp) || 0), ...projectsData.map(d => Number(d.uploadedAt) || 0),
+  ), [hoursData, projectsData]);
+  const backupDue = isAdmin && backupStatus && backupIsStale(backupStatus.lastBackupAt, lastUploadTs);
+
   const hoursUpdated    = useMemo(() => lastUpload(hoursData, 'timestamp'), [hoursData]);
   const projectsUpdated = useMemo(() => lastUpload(projectsData, 'uploadedAt'), [projectsData]);
 
@@ -167,13 +189,25 @@ const App = () => {
     return ['All', ...new Set(base.map(d => d.employee))].sort();
   }, [hoursData, selectedMonth, filterRegion, filterManager]);
 
-  const filteredData = useMemo(() => hoursData.filter(d => {
-    if (selectedMonth  !== 'All' && d.month    !== selectedMonth)  return false;
+  const matchesFilters = useCallback((d) => {
     if (filterRegion   !== 'All' && d.region   !== filterRegion)   return false;
     if (filterManager  !== 'All' && d.manager  !== filterManager)  return false;
     if (filterEmployee !== 'All' && d.employee !== filterEmployee) return false;
     return true;
-  }), [hoursData, selectedMonth, filterRegion, filterManager, filterEmployee]);
+  }, [filterRegion, filterManager, filterEmployee]);
+
+  const filteredData = useMemo(
+    () => hoursData.filter(d => (selectedMonth === 'All' || d.month === selectedMonth) && matchesFilters(d)),
+    [hoursData, selectedMonth, matchesFilters],
+  );
+
+  // Con un mes elegido, el mes anterior con los mismos filtros, para mostrar ▲▼ en cada vista.
+  const compare = useMemo(() => {
+    if (selectedMonth === 'All') return null;
+    const month = previousMonth(selectedMonth);
+    const data = hoursData.filter(d => d.month === month && matchesFilters(d));
+    return data.length ? { month, data } : null;
+  }, [hoursData, selectedMonth, matchesFilters]);
 
   if (authenticated === false) return <LoginView onAuth={(r) => { setRole(r); setAuthenticated(true); }} />;
 
@@ -224,7 +258,23 @@ const App = () => {
           {mode === 'projects'    && <NavList items={projectTabs}     active={projectTab} onSelect={setProjectTab} />}
         </nav>
 
-        <div style={{ padding: '12px 12px 0' }}>
+        {isAdmin && (
+          <div style={{ padding: '12px 12px 0' }}>
+            <button onClick={() => setMode('backup')} title={backupDue ? 'Backup (a new one is due)' : 'Backup'} style={{
+              display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer',
+              width: '100%', whiteSpace: 'nowrap', fontSize: 12, fontFamily: 'Outfit, sans-serif', fontWeight: mode === 'backup' ? 700 : 500,
+              background: mode === 'backup' ? 'rgba(255,255,255,0.06)' : 'transparent', color: mode === 'backup' ? '#fff' : '#6B7280',
+            }}>
+              <span style={{ color: mode === 'backup' ? 'var(--accent)' : '#4B5563', display: 'flex', position: 'relative' }}>
+                <DatabaseBackup size={15} />
+                {backupDue && <span style={{ position: 'absolute', top: -2, right: -3, width: 7, height: 7, borderRadius: '50%', background: '#F59E0B' }} />}
+              </span>
+              <span className="nav-label">Backup{backupDue && <span style={{ marginLeft: 8, fontSize: 9, fontWeight: 700, color: '#F59E0B', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Due</span>}</span>
+            </button>
+          </div>
+        )}
+
+        <div style={{ padding: isAdmin ? '0 12px' : '12px 12px 0' }}>
           <button onClick={logout} title={`Log out (${isAdmin ? 'admin' : 'viewer'})`} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer',
             width: '100%', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 500, fontFamily: 'Outfit, sans-serif',
@@ -299,6 +349,12 @@ const App = () => {
               <p style={headerSub}>PS Projects · Portfolio Overview{projectsUpdated && ` · Salesforce export uploaded ${projectsUpdated}`}</p>
             </div>
           )}
+          {mode === 'backup' && (
+            <div>
+              <h2 style={headerTitle}>Backup</h2>
+              <p style={headerSub}>Download or restore all the data</p>
+            </div>
+          )}
           {mode === 'ai' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg, #A78BFA, #00bcff)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -322,11 +378,14 @@ const App = () => {
             )}
             {mode === 'utilization' && (
               <>
-                {activeTab === 'dashboard' && <DashboardView data={filteredData} />}
+                {['dashboard', 'regions', 'managers', 'employees'].includes(activeTab) && (
+                  <CompareNote month={selectedMonth} compare={compare} multipleMonths={availableMonths.length > 2} />
+                )}
+                {activeTab === 'dashboard' && <DashboardView data={filteredData} compare={compare} />}
                 {activeTab === 'upload' && isAdmin && <UploadView existing={hoursData} setActiveTab={setActiveTab} onUploaded={loadHours} />}
-                {activeTab === 'regions'   && <RegionView data={filteredData} />}
-                {activeTab === 'managers'  && <GroupedView data={filteredData} groupKey="manager" />}
-                {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail />}
+                {activeTab === 'regions'   && <RegionView data={filteredData} compare={compare} />}
+                {activeTab === 'managers'  && <GroupedView data={filteredData} groupKey="manager" compare={compare} />}
+                {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail compare={compare} />}
                 {activeTab === 'weekly'    && <WeeklyView refreshKey={hoursData} />}
               </>
             )}
@@ -343,6 +402,10 @@ const App = () => {
               </>
             )}
             {mode === 'ai' && <AiAssistantView />}
+            {mode === 'backup' && isAdmin && (
+              <BackupView status={backupStatus} lastUploadTs={lastUploadTs} onBackedUp={loadBackupStatus}
+                onRestored={async () => { await Promise.all([loadHours(), loadProjects(), loadBackupStatus()]); }} />
+            )}
             </Suspense>
           </div>
         </div>

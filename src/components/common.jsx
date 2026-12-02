@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { ChevronRight, AlertCircle, Download } from 'lucide-react';
+import { change } from '../lib/utilization';
 
 const filterLabel = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', letterSpacing: '0.1em', textTransform: 'uppercase', paddingLeft: 2 };
 
@@ -30,6 +31,25 @@ export const SearchBox = ({ value, onChange, placeholder, width = 200 }) => (
     }} />
   </div>
 );
+
+// Cambio contra el mes anterior: "▲ 3.2 pp" en verde o "▼ 1.0 pp" en rojo. Los porcentajes
+// se comparan en puntos (pp); horas y personas en unidades, sin color (subir no es bueno ni malo).
+// No muestra nada si falta el valor del mes anterior (p. ej. alguien que entró este mes).
+export const Delta = ({ now, prev, unit = 'pp', month, size = 10 }) => {
+  const d = change(now, prev);
+  if (d == null) return null;
+  const isPct = unit === 'pp';
+  const digits = isPct ? 1 : 0;
+  const shown = Math.abs(d).toFixed(digits);
+  const flat = Number(shown) === 0;
+  const color = flat || !isPct ? 'var(--text-3)' : d > 0 ? '#16A34A' : '#DC2626';
+  const prevText = isPct ? `${prev.toFixed(1)}%` : `${prev.toFixed(0)}${unit}`;
+  return (
+    <span className="font-data" title={`${month || 'Previous month'}: ${prevText}`} style={{ fontSize: size, fontWeight: 700, color, whiteSpace: 'nowrap' }}>
+      {flat ? '= ' : d > 0 ? '▲ ' : '▼ '}{flat ? '' : `${shown}${isPct ? ' pp' : unit}`}
+    </span>
+  );
+};
 
 // Carga el generador de Excel solo cuando alguien exporta, para no hacer más lenta la primera carga.
 export const ExportButton = ({ name, rows, columns, label = 'Export to Excel' }) => (

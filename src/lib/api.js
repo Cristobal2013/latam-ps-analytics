@@ -46,5 +46,19 @@ export const api = {
   // Un proyecto a lo largo de los backlogs anteriores, el más nuevo primero: [{ takenAt, ...campos }].
   getProjectTimeline: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/history`),
 
+  // Respaldo (solo admin): fecha del último, descarga del archivo y restauración desde uno.
+  backupStatus: () => request('/backup/status'),
+  downloadBackup: async () => {
+    const res = await fetch('/api/backup', { credentials: 'same-origin' });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Backup failed (${res.status})`);
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '')?.[1] || 'ps-analytics-backup.json';
+    const url = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return name;
+  },
+  restoreBackup: (backup) => request('/backup/restore', { method: 'POST', body: backup }),
+
   askAssistant: (messages, context) => request('/assistant', { method: 'POST', body: { messages, context } }),
 };

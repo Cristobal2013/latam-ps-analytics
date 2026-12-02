@@ -1,20 +1,21 @@
 import { useState, useMemo } from 'react';
 import { AlertCircle, Earth } from 'lucide-react';
 import { REGION_COLORS, fiscalYear, fiscalQuarter, QUARTER_MONTHS } from '../lib/constants';
-import { EmptyState } from '../components/common';
+import { EmptyState, Delta } from '../components/common';
 import {
-  isBillableTeam, summarize, summarizeBy, utilColor, attainmentColor, targetUtil,
+  isBillableTeam, summarize, summarizeBy, summariesByName, utilColor, attainmentColor, targetUtil,
   ATTAINMENT_OK, ATTAINMENT_WARN, COLOR_OK, COLOR_WARN, COLOR_BAD,
 } from '../lib/utilization';
 
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
 const regionOf = d => d.region || 'N/A';
 
-const RegionView = ({ data }) => {
+const RegionView = ({ data, compare }) => {
   const [view, setView] = useState('monthly');
   const [pickedFY, setPickedFY] = useState(null);
 
   const billableTeam = useMemo(() => data.filter(isBillableTeam), [data]);
+  const prevByRegion = useMemo(() => (compare ? summariesByName(compare.data.filter(isBillableTeam), regionOf) : null), [compare]);
 
   const regionList = useMemo(() => summarizeBy(billableTeam, regionOf)
     .map(r => ({ ...r, color: utilColor(r), target: targetUtil(r), util: r.util ?? 0, attainment: r.attainment ?? 0 }))
@@ -88,6 +89,7 @@ const RegionView = ({ data }) => {
           {regionList.map((region, i) => {
             const color = REGION_COLORS[region.name] || '#6B7280';
             const pct   = region.util;
+            const prev  = prevByRegion?.get(region.name);
             return (
               <div key={i} className="stat-card" style={{
                 background: 'var(--bg-card)', borderRadius: 16, border: '1px solid var(--border)',
@@ -105,7 +107,10 @@ const RegionView = ({ data }) => {
                       </p>
                     </div>
                   </div>
-                  <span className="font-data" style={{ fontSize: 26, fontWeight: 700, color: region.color, letterSpacing: '-0.03em' }}>{pct.toFixed(1)}%</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                    <span className="font-data" style={{ fontSize: 26, fontWeight: 700, color: region.color, letterSpacing: '-0.03em' }}>{pct.toFixed(1)}%</span>
+                    {prev && <Delta now={region.util} prev={prev.util} month={compare.month} />}
+                  </div>
                 </div>
                 <div style={{ height: 4, background: '#F0EEE9', borderRadius: 4, overflow: 'hidden', marginBottom: 14 }}>
                   <div className={region.attainment >= ATTAINMENT_OK ? 'bar-glow' : ''} style={{
@@ -117,11 +122,13 @@ const RegionView = ({ data }) => {
                   {[
                     { label: 'Billable',   value: region.billable.toFixed(0) + 'h' },
                     { label: 'Non-Bill',   value: Math.max(0, region.total - region.billable).toFixed(0) + 'h' },
-                    { label: 'Attainment', value: region.attainment.toFixed(1) + '%', color: attainmentColor(region.attainment) },
+                    { label: 'Attainment', value: region.attainment.toFixed(1) + '%', color: attainmentColor(region.attainment),
+                      delta: prev && <Delta now={region.attainment} prev={prev.attainment} month={compare.month} size={9} /> },
                   ].map((s, j) => (
                     <div key={j} style={{ background: '#F8F7F4', borderRadius: 8, padding: '8px', textAlign: 'center' }}>
                       <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 3px' }}>{s.label}</p>
                       <p className="font-data" style={{ fontSize: 13, fontWeight: 700, color: s.color || 'var(--text-1)', margin: 0 }}>{s.value}</p>
+                      {s.delta}
                     </div>
                   ))}
                 </div>

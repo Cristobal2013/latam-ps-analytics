@@ -1,21 +1,35 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Briefcase } from 'lucide-react';
 import { REGION_COLORS, NB_COLORS } from '../lib/constants';
-import { EmptyState, ExportButton } from '../components/common';
-import { NB_CATEGORIES, summarizeBy, sumOf, utilColor, attainmentColor, targetUtil, isOver100, ATTAINMENT_OK } from '../lib/utilization';
+import { EmptyState, ExportButton, FilterControl, Delta } from '../components/common';
+import { NB_CATEGORIES, summarizeBy, summariesByName, change, sumOf, utilColor, attainmentColor, targetUtil, isOver100, ATTAINMENT_OK } from '../lib/utilization';
 
-const GroupedView = ({ data, groupKey, showDetail = false }) => {
-  const sorted = useMemo(() => summarizeBy(data, d => d[groupKey] || 'N/A').map(g => {
-    const first = g.items[0];
-    return {
-      ...g,
-      region: first.region || 'N/A', workerCategory: first.workerCategory || '',
-      orgLeader: first.orgLeader || '', department: first.department || '',
-      isNonBillableTeam: g.items.some(d => d.isNonBillableTeam),
-      nbTop: NB_CATEGORIES.map(c => ({ label: c.label, value: sumOf(g.items, c.key) }))
-        .filter(c => c.value > 0).sort((a, b) => b.value - a.value).slice(0, 3),
-    };
-  }).sort((a, b) => b.available - a.available), [data, groupKey]);
+const SORTS = [['size', 'Largest first'], ['drop', 'Biggest drop'], ['rise', 'Biggest rise']];
+
+const GroupedView = ({ data, groupKey, showDetail = false, compare }) => {
+  const [sortBy, setSortBy] = useState('size');
+  const sortKey = compare ? sortBy : 'size';
+  const sorted = useMemo(() => {
+    const keyOf = d => d[groupKey] || 'N/A';
+    const prevByName = compare ? summariesByName(compare.data, keyOf) : null;
+    const rows = summarizeBy(data, keyOf).map(g => {
+      const first = g.items[0];
+      const prev = prevByName?.get(g.name);
+      return {
+        ...g,
+        prev, utilChange: change(g.util, prev?.util),
+        region: first.region || 'N/A', workerCategory: first.workerCategory || '',
+        orgLeader: first.orgLeader || '', department: first.department || '',
+        isNonBillableTeam: g.items.some(d => d.isNonBillableTeam),
+        nbTop: NB_CATEGORIES.map(c => ({ label: c.label, value: sumOf(g.items, c.key) }))
+          .filter(c => c.value > 0).sort((a, b) => b.value - a.value).slice(0, 3),
+      };
+    });
+    // Al ordenar por cambio, los que no tienen mes anterior (p. ej. recién llegados) quedan al final.
+    if (sortKey === 'size') return rows.sort((a, b) => b.available - a.available);
+    const sign = sortKey === 'drop' ? 1 : -1;
+    return rows.sort((a, b) => (a.utilChange == null) - (b.utilChange == null) || sign * (a.utilChange - b.utilChange));
+  }, [data, groupKey, compare, sortKey]);
 
   if (!sorted.length) return <EmptyState />;
 
@@ -30,11 +44,18 @@ const GroupedView = ({ data, groupKey, showDetail = false }) => {
     ['Utilization %', g => pct(g.util)],
     ['Target util. %', g => pct(targetUtil(g))],
     ['Attainment %', g => pct(g.attainment)],
+    ...(compare ? [
+      [`Utilization ${compare.month} %`, g => pct(g.prev?.util)],
+      ['Utilization change pp', g => pct(g.utilChange)],
+      [`Attainment ${compare.month} %`, g => pct(g.prev?.attainment)],
+      ['Attainment change pp', g => pct(change(g.attainment, g.prev?.attainment))],
+    ] : []),
   ];
 
   return (
     <>
-    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+    <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: 10, marginBottom: 12 }}>
+      {compare && <FilterControl label="Sort" value={SORTS.find(s => s[0] === sortKey)[1]} options={SORTS.map(s => s[1])} onChange={v => setSortBy(SORTS.find(s => s[1] === v)[0])} />}
       <ExportButton name={groupKey === 'employee' ? 'utilization-by-employee' : 'utilization-by-manager'} rows={sorted} columns={exportColumns} />
     </div>
     <div className="animate-in card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 14 }}>
@@ -85,12 +106,15 @@ const GroupedView = ({ data, groupKey, showDetail = false }) => {
                 <div>
                   <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 2px' }}>Attainment</p>
                   <p className="font-data" style={{ fontSize: 16, fontWeight: 700, color: attainmentColor(item.attainment), margin: 0 }}>{attainment.toFixed(1)}%</p>
+                  {item.prev && <Delta now={item.attainment} prev={item.prev.attainment} month={compare.month} />}
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <p style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 2px' }}>
                     Utilization{target ? ` · target ${target.toFixed(0)}%` : ''}
                   </p>
                   <p className="font-data" style={{ fontSize: 32, fontWeight: 700, lineHeight: 1, color: barColor, margin: 0, letterSpacing: '-0.03em' }}>{util.toFixed(1)}%</p>
+                  {item.prev && <Delta now={item.util} prev={item.prev.util} month={compare.month} />}
+                  {compare && !item.prev && <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-3)' }}>not in {compare.month}</span>}
                 </div>
               </div>
               <div style={{ height: 4, background: '#F0EEE9', borderRadius: 4, overflow: 'hidden' }}>

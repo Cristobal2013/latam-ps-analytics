@@ -61,6 +61,18 @@ export const utilColor = (s) => {
 
 export const isOver100 = (s) => s.util != null && s.util > 100;
 
+// Mes anterior a YYYY-MM.
+export const previousMonth = (month) => {
+  const [y, m] = month.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+};
+
+// Diferencia contra el mes anterior; null si falta alguno de los dos valores.
+export const change = (now, prev) => (now == null || prev == null ? null : now - prev);
+
+// Resúmenes del mes anterior por nombre de grupo, para buscar el de cada tarjeta.
+export const summariesByName = (rows, keyOf) => new Map(summarizeBy(rows, keyOf).map(g => [g.name, g]));
+
 // Un resumen por grupo, en el orden en que aparecen. Cada uno guarda sus registros en `items`.
 export const summarizeBy = (rows, keyOf) => {
   const groups = new Map();
