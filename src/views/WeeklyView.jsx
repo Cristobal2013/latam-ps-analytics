@@ -11,6 +11,9 @@ const MONTH_NAME = (m) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('en-U
 const fmt = (n) => (n == null ? '—' : Number.isInteger(Math.round(n * 10) / 10) ? String(Math.round(n)) : n.toFixed(1));
 const pct = (b, target) => (target > 0 ? (b / target) * 100 : null);
 const fmtPct = (p) => (p == null ? '—' : `${Math.round(p)}%`);
+// Total Q va siempre en horas: en % repetiría Attain. (facturables) y las horas son el dato que falta.
+// Desde 100 h se redondea a horas enteras para que el total del equipo quepa en la columna.
+const fmtTotal = (h, asPct) => `${h >= 100 ? Math.round(h).toLocaleString('en-US') : fmt(h)}${asPct ? ' h' : ''}`;
 const HOURS_PER_DAY = 8;
 // Base del porcentaje: los facturables contra la meta semanal; todo lo registrado contra la
 // jornada completa de la semana (días hábiles × 8 h).
@@ -59,7 +62,7 @@ const personDetailRows = (row, weeks, asPct) => {
         const h = row.cells[wk]?.cat?.[c];
         return <td key={wk} className="font-data" style={{ ...detailCell, color: h ? 'var(--text-2)' : '#D1D5DB' }}>{h ? show(h, [row.cells[wk]]) : '·'}</td>;
       })}
-      <td className="font-data" style={{ ...detailCell, ...stickyTotal, fontWeight: 700 }}>{show(cats[c], Object.values(row.cells))}</td>
+      <td className="font-data" style={{ ...detailCell, ...stickyTotal, fontWeight: 700 }}>{fmtTotal(cats[c], asPct)}</td>
       <td style={{ ...detailCell, ...stickyUtil }} />
       <td style={{ ...detailCell, ...stickyAtt }} />
     </tr>
@@ -134,7 +137,6 @@ const WeeklyView = ({ refreshKey }) => {
     const h = cells.reduce((s, c) => s + (c?.[metric] || 0), 0);
     return asPct ? fmtPct(pct(h, sumBase(cells.filter(Boolean), metric))) : fmt(h);
   };
-  const rowCells = (r) => Object.values(r.cells);
   // En % de facturables el equipo no facturable (sin meta) queda fuera del total, como en Attain.
   const footRows = asPct && metric === 'b' ? rows.filter(r => !r.isNonBillableTeam) : rows;
   const total = (w) => show(footRows.map(r => r.cells[w]).filter(Boolean));
@@ -210,7 +212,7 @@ const WeeklyView = ({ refreshKey }) => {
                   </div>
                 </th>
               ))}
-              <th style={{ ...th, ...stickyTotal, zIndex: 4 }}>Total Q</th>
+              <th style={{ ...th, ...stickyTotal, zIndex: 4 }} title="Hours in the quarter">Total Q</th>
               <th style={{ ...th, ...stickyUtil, zIndex: 4 }} title="Utilization: billable hours ÷ available hours (working days × 8 h × 85%)">Util.</th>
               <th style={{ ...th, ...stickyAtt, zIndex: 4 }} title="Attainment: billable hours ÷ the person's billable target (available hours × utilization target)">Attain.</th>
             </tr>
@@ -246,7 +248,7 @@ const WeeklyView = ({ refreshKey }) => {
                         </td>
                       );
                     })}
-                    <td className="font-data" style={{ ...td, ...stickyTotal, background: 'var(--bg-card)', fontWeight: 800 }}>{show(rowCells(r))}</td>
+                    <td className="font-data" style={{ ...td, ...stickyTotal, background: 'var(--bg-card)', fontWeight: 800 }}>{fmtTotal(r[metric], asPct)}</td>
                     <td className="font-data" title={`Billable ${fmt(r.b)} h ÷ available ${fmt(r.avail)} h`} style={{ ...td, ...stickyUtil, background: 'var(--bg-card)', fontWeight: 700, color: r.isNonBillableTeam ? 'var(--text-3)' : 'var(--text-1)' }}>
                       {r.isNonBillableTeam ? '—' : fmtPct(pct(r.b, r.avail))}
                     </td>
@@ -272,7 +274,7 @@ const WeeklyView = ({ refreshKey }) => {
                     </td>
                   );
                 })}
-                <td className="font-data" style={{ ...td, ...stickyTotal, fontWeight: 800, background: '#F8F7F4' }}>{show(footRows.flatMap(rowCells))}</td>
+                <td className="font-data" style={{ ...td, ...stickyTotal, fontWeight: 800, background: '#F8F7F4' }}>{fmtTotal(rows.reduce((s, r) => s + r[metric], 0), asPct)}</td>
                 <td className="font-data" style={{ ...td, ...stickyUtil, fontWeight: 800, background: '#F8F7F4' }}>
                   {fmtPct(pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.avail, 0)))}
                 </td>
