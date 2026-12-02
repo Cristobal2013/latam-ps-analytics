@@ -92,7 +92,7 @@ test('a workbook without Master_Data still loads, with a warning', () => {
 
 test('weekly rows spread the monthly target over the working days of each week', () => {
   const entries = [
-    { employee: 'Ana', email: 'a@x', manager: 'Boss', region: 'LATAM', month: '2026-10', targetHours: 132,
+    { employee: 'Ana', email: 'a@x', manager: 'Boss', region: 'LATAM', month: '2026-10', targetHours: 132, availableHours: 149.6,
       weeks: { '2026-09-28': { b: 12, t: 16, cat: { Billable: 12, Leave: 4 } }, '2026-10-05': { b: 30, t: 40, cat: { Billable: 30, 'Time Off': 10 } } } },
     { employee: 'Ana', email: 'a@x', manager: 'Boss 2', region: 'LATAM', month: '2026-09', targetHours: 132,
       weeks: { '2026-09-28': { b: 18, t: 24, cat: { Billable: 18 } } } },
@@ -109,6 +109,9 @@ test('weekly rows spread the monthly target over the working days of each week',
   assert.equal(Number(cross.target.toFixed(2)), Number((132 / 22 * 3 + 132 / 22 * 2).toFixed(2)));
   assert.deepEqual(cross.cat, { Billable: 30, Leave: 4 });
   assert.equal(ana.b, 60);
+  // Octubre trae horas disponibles (repartidas en sus 22 días hábiles); septiembre no.
+  assert.equal(Number(cross.avail.toFixed(2)), Number((149.6 / 22 * 2).toFixed(2)));
+  assert.equal(Number(ana.avail.toFixed(2)), Number((149.6 / 22 * 7).toFixed(2)));
   assert.equal(weekColor(cross), COLOR_OK);
   assert.equal(weekColor({ b: 1, target: 30 }), COLOR_BAD);
   assert.equal(weekColor({ b: 1, target: 30 }, true), COLOR_NONE);

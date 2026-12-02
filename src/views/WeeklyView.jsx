@@ -21,9 +21,10 @@ const th = { fontSize: 9, fontWeight: 700, color: 'var(--text-3)', textTransform
 const td = { fontSize: 12, padding: '0 4px', textAlign: 'center', borderTop: '1px solid var(--border)', height: 38 };
 const sticky = { position: 'sticky', left: 0, zIndex: 2 };
 // Un trimestre tiene 14 semanas y no siempre cabe: el nombre queda fijo a la izquierda y
-// Total Q / Attainment fijos a la derecha, para que nunca queden cortados al desplazarse.
-const NAME_W = 200, WEEK_W = 50, TOTAL_W = 64, ATT_W = 70;
-const stickyTotal = { position: 'sticky', right: ATT_W, zIndex: 2, width: TOTAL_W, minWidth: TOTAL_W, boxShadow: 'inset 1px 0 0 var(--border)' };
+// Total Q / Util. / Attainment fijos a la derecha, para que nunca queden cortados al desplazarse.
+const NAME_W = 200, WEEK_W = 50, TOTAL_W = 64, UTIL_W = 58, ATT_W = 70;
+const stickyTotal = { position: 'sticky', right: ATT_W + UTIL_W, zIndex: 2, width: TOTAL_W, minWidth: TOTAL_W, boxShadow: 'inset 1px 0 0 var(--border)' };
+const stickyUtil = { position: 'sticky', right: ATT_W, zIndex: 2, width: UTIL_W, minWidth: UTIL_W };
 const stickyAtt = { position: 'sticky', right: 0, zIndex: 2, width: ATT_W, minWidth: ATT_W };
 
 const Toggle = ({ label, value, options, onChange }) => (
@@ -49,7 +50,7 @@ const personDetailRows = (row, weeks, asPct) => {
   for (const wk of weeks) for (const [c, h] of Object.entries(row.cells[wk]?.cat || {})) cats[c] = (cats[c] || 0) + h;
   const order = Object.keys(cats).sort((a, b) => (a === 'Billable' ? -1 : b === 'Billable' ? 1 : cats[b] - cats[a]));
   if (!order.length) {
-    return [<tr key="none"><td colSpan={weeks.length + 3} style={{ ...detailCell, textAlign: 'left', paddingLeft: 34, color: 'var(--text-3)' }}>No hours logged in this quarter.</td></tr>];
+    return [<tr key="none"><td colSpan={weeks.length + 4} style={{ ...detailCell, textAlign: 'left', paddingLeft: 34, color: 'var(--text-3)' }}>No hours logged in this quarter.</td></tr>];
   }
   return order.map(c => (
     <tr key={c}>
@@ -59,6 +60,7 @@ const personDetailRows = (row, weeks, asPct) => {
         return <td key={wk} className="font-data" style={{ ...detailCell, color: h ? 'var(--text-2)' : '#D1D5DB' }}>{h ? show(h, [row.cells[wk]]) : '·'}</td>;
       })}
       <td className="font-data" style={{ ...detailCell, ...stickyTotal, fontWeight: 700 }}>{show(cats[c], Object.values(row.cells))}</td>
+      <td style={{ ...detailCell, ...stickyUtil }} />
       <td style={{ ...detailCell, ...stickyAtt }} />
     </tr>
   ));
@@ -151,6 +153,8 @@ const WeeklyView = ({ refreshKey }) => {
     }]),
     [metric === 'b' ? 'Billable Q' : 'Total Q', r => Math.round(r[metric] * 100) / 100],
     ['Target billable Q', r => Math.round(r.target * 100) / 100],
+    ['Available hours Q', r => Math.round(r.avail * 100) / 100],
+    ['Utilization Q %', r => { const p = pct(r.b, r.avail); return p == null ? '' : Math.round(p * 10) / 10; }],
     ['Attainment Q %', r => { const p = pct(r.b, r.target); return p == null ? '' : Math.round(p * 10) / 10; }],
   ];
 
@@ -194,7 +198,7 @@ const WeeklyView = ({ refreshKey }) => {
       )}
 
       <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'auto', maxHeight: '70vh' }}>
-        <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', minWidth: NAME_W + weeks.length * WEEK_W + TOTAL_W + ATT_W }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', minWidth: NAME_W + weeks.length * WEEK_W + TOTAL_W + UTIL_W + ATT_W }}>
           <thead style={{ position: 'sticky', top: 0, zIndex: 3 }}>
             <tr>
               <th style={{ ...th, ...sticky, zIndex: 4, textAlign: 'left', paddingLeft: 14, minWidth: NAME_W, width: NAME_W }}>Employee · Manager</th>
@@ -207,7 +211,8 @@ const WeeklyView = ({ refreshKey }) => {
                 </th>
               ))}
               <th style={{ ...th, ...stickyTotal, zIndex: 4 }}>Total Q</th>
-              <th style={{ ...th, ...stickyAtt, zIndex: 4 }}>Attain.</th>
+              <th style={{ ...th, ...stickyUtil, zIndex: 4 }} title="Utilization: billable hours ÷ available hours (working days × 8 h × 85%)">Util.</th>
+              <th style={{ ...th, ...stickyAtt, zIndex: 4 }} title="Attainment: billable hours ÷ the person's billable target (available hours × utilization target)">Attain.</th>
             </tr>
           </thead>
           <tbody>
@@ -242,6 +247,9 @@ const WeeklyView = ({ refreshKey }) => {
                       );
                     })}
                     <td className="font-data" style={{ ...td, ...stickyTotal, background: 'var(--bg-card)', fontWeight: 800 }}>{show(rowCells(r))}</td>
+                    <td className="font-data" title={`Billable ${fmt(r.b)} h ÷ available ${fmt(r.avail)} h`} style={{ ...td, ...stickyUtil, background: 'var(--bg-card)', fontWeight: 700, color: r.isNonBillableTeam ? 'var(--text-3)' : 'var(--text-1)' }}>
+                      {r.isNonBillableTeam ? '—' : fmtPct(pct(r.b, r.avail))}
+                    </td>
                     <td className="font-data" style={{ ...td, ...stickyAtt, background: 'var(--bg-card)', fontWeight: 800, color: r.isNonBillableTeam ? 'var(--text-3)' : attainmentColor(att) }}>
                       {r.isNonBillableTeam || att == null ? '—' : `${att.toFixed(0)}%`}
                     </td>
@@ -265,6 +273,9 @@ const WeeklyView = ({ refreshKey }) => {
                   );
                 })}
                 <td className="font-data" style={{ ...td, ...stickyTotal, fontWeight: 800, background: '#F8F7F4' }}>{show(footRows.flatMap(rowCells))}</td>
+                <td className="font-data" style={{ ...td, ...stickyUtil, fontWeight: 800, background: '#F8F7F4' }}>
+                  {fmtPct(pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.avail, 0)))}
+                </td>
                 <td className="font-data" style={{ ...td, ...stickyAtt, fontWeight: 800, background: '#F8F7F4', color: attainmentColor(pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.target, 0))) }}>
                   {(() => { const p = pct(billTeam.reduce((s, r) => s + r.b, 0), billTeam.reduce((s, r) => s + r.target, 0)); return p == null ? '—' : `${p.toFixed(0)}%`; })()}
                 </td>
@@ -273,6 +284,10 @@ const WeeklyView = ({ refreshKey }) => {
           )}
         </table>
       </div>
+      <p style={{ fontSize: 10, color: 'var(--text-3)', margin: 0 }}>
+        Util. = billable hours ÷ available hours (working days × 8 h × 85%). Attain. = billable hours ÷ the person&apos;s billable target
+        (available hours × their utilization target, e.g. 75%). Example: 164 billable h out of 150 available is 109% utilization and, with a 75% target, 146% attainment.
+      </p>
       <p style={{ fontSize: 10, color: 'var(--text-3)', margin: 0 }}>
         Weekly target = the person&apos;s monthly billable target spread over the month&apos;s working days (Mon–Fri), so the weeks add up to the official monthly target.
         Like the monthly report, it does not discount each person&apos;s time off. In %, billable hours are shown against the weekly target and all logged hours

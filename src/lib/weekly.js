@@ -86,11 +86,13 @@ export const buildWeeklyRows = (entries, weeks) => {
 
     const workdays = weekdaysInMonth(e.month);
     const dailyTarget = workdays ? (e.targetHours || 0) / workdays : 0;
+    const dailyAvail = workdays ? (e.availableHours || 0) / workdays : 0;
     for (const wk of weeks) {
       const days = weekdaysOfWeekInMonth(wk, e.month);
       if (!days) continue;
-      const cell = p.cells[wk] ||= { b: 0, t: 0, target: 0, days: 0, cat: {} };
+      const cell = p.cells[wk] ||= { b: 0, t: 0, target: 0, avail: 0, days: 0, cat: {} };
       cell.target += dailyTarget * days;
+      cell.avail += dailyAvail * days;
       cell.days += days;
       const w = e.weeks[wk];
       if (!w) continue;
@@ -101,8 +103,8 @@ export const buildWeeklyRows = (entries, weeks) => {
   }
   return [...people.values()].map(p => {
     const cells = Object.values(p.cells);
-    const b = cells.reduce((s, c) => s + c.b, 0), t = cells.reduce((s, c) => s + c.t, 0), target = cells.reduce((s, c) => s + c.target, 0);
-    return { ...p, b, t, target };
+    const sum = (k) => cells.reduce((s, c) => s + c[k], 0);
+    return { ...p, b: sum('b'), t: sum('t'), target: sum('target'), avail: sum('avail') };
   });
 };
 
