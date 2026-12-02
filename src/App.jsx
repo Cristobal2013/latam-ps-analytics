@@ -81,9 +81,9 @@ const NavList =({ items, active, onSelect }) => items.map(item => (
       display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
       width: '100%', textAlign: 'left', fontSize: 13, fontWeight: active === item.key ? 700 : 500, fontFamily: 'Outfit, sans-serif',
       background: active === item.key ? 'rgba(255,255,255,0.06)' : 'transparent',
-      color: active === item.key ? '#fff' : '#6B7280', transition: 'all 0.15s',
+      color: active === item.key ? '#fff' : 'var(--sidebar-text)', transition: 'all 0.15s',
     }}>
-    <span style={{ color: active === item.key ? 'var(--accent)' : '#4B5563' }}>{item.icon}</span>
+    <span style={{ color: active === item.key ? 'var(--accent)' : 'var(--sidebar-icon)' }}>{item.icon}</span>
     <span className="nav-label">{item.label}</span>
   </button>
 ));
@@ -245,9 +245,9 @@ const App = () => {
                 display: 'flex', alignItems: 'center', gap: 10, padding: '10px 13px', borderRadius: 9, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
                 fontFamily: 'Outfit, sans-serif', fontSize: 13, fontWeight: mode === m.key ? 700 : 500,
                 background: mode === m.key ? 'rgba(255,255,255,0.10)' : 'transparent',
-                color: mode === m.key ? '#fff' : '#6B7280', transition: 'all 0.15s', textAlign: 'left', width: '100%',
+                color: mode === m.key ? '#fff' : 'var(--sidebar-text)', transition: 'all 0.15s', textAlign: 'left', width: '100%',
               }}>
-                <span style={{ color: mode === m.key ? 'var(--accent)' : '#4B5563' }}>{m.icon}</span>
+                <span style={{ color: mode === m.key ? 'var(--accent)' : 'var(--sidebar-icon)' }}>{m.icon}</span>
                 <span className="nav-label">{m.label}</span>
               </button>
             ))}
@@ -264,9 +264,9 @@ const App = () => {
             <button onClick={() => setMode('backup')} title={backupDue ? 'Backup (a new one is due)' : 'Backup'} style={{
               display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer',
               width: '100%', whiteSpace: 'nowrap', fontSize: 12, fontFamily: 'Outfit, sans-serif', fontWeight: mode === 'backup' ? 700 : 500,
-              background: mode === 'backup' ? 'rgba(255,255,255,0.06)' : 'transparent', color: mode === 'backup' ? '#fff' : '#6B7280',
+              background: mode === 'backup' ? 'rgba(255,255,255,0.06)' : 'transparent', color: mode === 'backup' ? '#fff' : 'var(--sidebar-text)',
             }}>
-              <span style={{ color: mode === 'backup' ? 'var(--accent)' : '#4B5563', display: 'flex', position: 'relative' }}>
+              <span style={{ color: mode === 'backup' ? 'var(--accent)' : 'var(--sidebar-icon)', display: 'flex', position: 'relative' }}>
                 <DatabaseBackup size={15} />
                 {backupDue && <span style={{ position: 'absolute', top: -2, right: -3, width: 7, height: 7, borderRadius: '50%', background: '#F59E0B' }} />}
               </span>
@@ -279,14 +279,14 @@ const App = () => {
           <button onClick={logout} title={`Log out (${isAdmin ? 'admin' : 'viewer'})`} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer',
             width: '100%', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 500, fontFamily: 'Outfit, sans-serif',
-            background: 'transparent', color: '#6B7280',
+            background: 'transparent', color: 'var(--sidebar-text)',
           }}>
-            <span style={{ color: '#4B5563', display: 'flex' }}><LogOut size={15} /></span>
+            <span style={{ color: 'var(--sidebar-icon)', display: 'flex' }}><LogOut size={15} /></span>
             <span className="nav-label">
               Log out
               <span style={{
                 marginLeft: 8, fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '2px 6px', borderRadius: 10,
-                background: isAdmin ? 'rgba(0,188,255,0.15)' : 'rgba(255,255,255,0.06)', color: isAdmin ? 'var(--accent)' : '#6B7280',
+                background: isAdmin ? 'rgba(0,188,255,0.15)' : 'rgba(255,255,255,0.06)', color: isAdmin ? 'var(--accent)' : 'var(--sidebar-text)',
               }}>{isAdmin ? 'Admin' : 'Viewer'}</span>
             </span>
           </button>
@@ -296,9 +296,9 @@ const App = () => {
           <button onClick={toggleSidebar} title={sidebarPinned ? 'Hide menu' : 'Pin menu'} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '9px 13px', borderRadius: 8, border: 'none', cursor: 'pointer',
             width: '100%', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 500, fontFamily: 'Outfit, sans-serif',
-            background: 'transparent', color: '#6B7280',
+            background: 'transparent', color: 'var(--sidebar-text)',
           }}>
-            <span style={{ color: '#4B5563', display: 'flex' }}>
+            <span style={{ color: 'var(--sidebar-icon)', display: 'flex' }}>
               {sidebarPinned ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
             </span>
             <span className="nav-label">{sidebarPinned ? 'Hide menu' : 'Pin menu'}</span>

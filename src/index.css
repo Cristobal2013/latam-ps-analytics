@@ -3,7 +3,10 @@
 :root {
   --bg-app:      #F0F5FA;
   --bg-card:     #FFFFFF;
-  --bg-sidebar:  #0A0E33;
+  --bg-sidebar:  #1B2350;
+  /* Texto e íconos del menú lateral que no están seleccionados (antes gris oscuro, poco legible). */
+  --sidebar-text: #CBD5E1;
+  --sidebar-icon: #94A3B8;
   --accent:      #00BCFF;
   --accent-dim:  rgba(0, 188, 255, 0.10);
   --accent-glow: rgba(0, 188, 255, 0.30);
@@ -54,11 +57,11 @@
   transition: color 0.15s, background 0.15s;
 }
 .nav-item:not(.active):hover {
-  background: rgba(255,255,255,0.06) !important;
-  color: #E2E8F0 !important;
+  background: rgba(255,255,255,0.08) !important;
+  color: #fff !important;
 }
 .nav-item:not(.active):hover span {
-  color: #94A3B8 !important;
+  color: #E2E8F0 !important;
 }
 .nav-item.active::before {
   content: '';
