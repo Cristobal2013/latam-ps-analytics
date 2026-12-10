@@ -6,7 +6,9 @@ import { NB_CATEGORIES, summarizeBy, summariesByName, change, sumOf, utilColor, 
 
 const SORTS = [['size', 'Largest first'], ['drop', 'Biggest drop'], ['rise', 'Biggest rise']];
 
-const GroupedView = ({ data, groupKey, showDetail = false, compare, onOpenPerson }) => {
+// `onSelect(item)` se llama al hacer clic en una tarjeta (abrir la ficha o bajar un nivel);
+// `selectHint` es el texto de ayuda de ese clic.
+const GroupedView = ({ data, groupKey, showDetail = false, compare, onSelect, selectHint }) => {
   const [sortBy, setSortBy] = useState('size');
   const sortKey = compare ? sortBy : 'size';
   const sorted = useMemo(() => {
@@ -69,10 +71,10 @@ const GroupedView = ({ data, groupKey, showDetail = false, compare, onOpenPerson
 
         return (
           <div key={i} className="stat-card"
-            onClick={onOpenPerson ? () => onOpenPerson({ employee: item.name, email: item.items[0]?.email || '' }) : undefined}
-            title={onOpenPerson ? `Open ${item.name}'s profile` : undefined}
+            onClick={onSelect ? () => onSelect(item) : undefined}
+            title={onSelect ? selectHint?.(item) : undefined}
             style={{
-            cursor: onOpenPerson ? 'pointer' : undefined,
+            cursor: onSelect ? 'pointer' : undefined,
             background: 'var(--bg-card)', borderRadius: 16, border: '1px solid var(--border)',
             borderTop: `3px solid ${barColor}`, padding: '18px',
             display: 'flex', flexDirection: 'column', gap: 14,

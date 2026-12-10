@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
-  BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Earth, Users, FileText, Loader2,
+  BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Users, Loader2,
   PanelLeftClose, PanelLeftOpen, History, LogOut, BellRing, CalendarDays, DatabaseBackup,
 } from 'lucide-react';
 import { api } from './lib/api';
@@ -18,8 +18,7 @@ import DashboardView from './views/DashboardView';
 const UploadView = lazy(() => import('./views/UploadView'));
 const UploadProjectsView = lazy(() => import('./views/UploadProjectsView'));
 const BackupView = lazy(() => import('./views/BackupView'));
-import RegionView from './views/RegionView';
-import GroupedView from './views/GroupedView';
+import TeamView from './views/TeamView';
 import WeeklyView from './views/WeeklyView';
 import ProjectsOverview from './views/ProjectsOverview';
 import ProjectsByManagerView from './views/ProjectsByManagerView';
@@ -33,9 +32,8 @@ const MODES = [
 
 const UTILIZATION_TABS = [
   { key: 'dashboard', icon: <LayoutDashboard size={15} />, label: 'Dashboard' },
-  { key: 'regions',   icon: <Earth size={15} />,           label: 'By Region' },
-  { key: 'managers',  icon: <Users size={15} />,           label: 'By Manager' },
-  { key: 'employees', icon: <FileText size={15} />,        label: 'By Employee' },
+  // Región, manager y persona en una sola vista con "Group by" y zoom.
+  { key: 'team',      icon: <Users size={15} />,           label: 'Team' },
   { key: 'weekly',    icon: <CalendarDays size={15} />,    label: 'Weekly' },
   // La carga va siempre al final del menú (igual que en Projects).
   { key: 'upload',    icon: <Upload size={15} />,          label: 'Upload Report' },
@@ -383,14 +381,12 @@ const App = () => {
             )}
             {mode === 'utilization' && (
               <>
-                {['dashboard', 'regions', 'managers', 'employees'].includes(activeTab) && (
+                {['dashboard', 'team'].includes(activeTab) && (
                   <CompareNote month={selectedMonth} compare={compare} multipleMonths={availableMonths.length > 2} />
                 )}
                 {activeTab === 'dashboard' && <DashboardView data={filteredData} compare={compare} />}
                 {activeTab === 'upload' && isAdmin && <UploadView existing={hoursData} setActiveTab={setActiveTab} onUploaded={loadHours} />}
-                {activeTab === 'regions'   && <RegionView data={filteredData} compare={compare} />}
-                {activeTab === 'managers'  && <GroupedView data={filteredData} groupKey="manager" compare={compare} />}
-                {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail compare={compare} onOpenPerson={setOpenPerson} />}
+                {activeTab === 'team'      && <TeamView data={filteredData} compare={compare} onOpenPerson={setOpenPerson} />}
                 {activeTab === 'weekly'    && <WeeklyView refreshKey={hoursData} onOpenPerson={setOpenPerson} />}
               </>
             )}

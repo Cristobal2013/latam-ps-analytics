@@ -10,7 +10,8 @@ import {
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
 const regionOf = d => d.region || 'N/A';
 
-const RegionView = ({ data, compare }) => {
+// `onSelectRegion(name)`: clic en la tarjeta de una región (en Team baja a sus managers).
+const RegionView = ({ data, compare, onSelectRegion }) => {
   const [view, setView] = useState('monthly');
   const [pickedFY, setPickedFY] = useState(null);
 
@@ -91,7 +92,11 @@ const RegionView = ({ data, compare }) => {
             const pct   = region.util;
             const prev  = prevByRegion?.get(region.name);
             return (
-              <div key={i} className="stat-card" style={{
+              <div key={i} className="stat-card"
+                onClick={onSelectRegion ? () => onSelectRegion(region.name) : undefined}
+                title={onSelectRegion ? `See ${region.name}'s managers` : undefined}
+                style={{
+                cursor: onSelectRegion ? 'pointer' : undefined,
                 background: 'var(--bg-card)', borderRadius: 16, border: '1px solid var(--border)',
                 borderLeft: `4px solid ${color}`, padding: '20px',
               }}>
