@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Sparkles, RefreshCw, User, Send } from 'lucide-react';
+import { Bot, RefreshCw, User, Send } from 'lucide-react';
 import { api } from '../lib/api';
 
 const SUGGESTIONS = [
@@ -43,8 +43,8 @@ const AiAssistantView = () => {
 
   const canSend = input.trim() && !loading;
   const assistantAvatar = (
-    <div style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #A78BFA, #00bcff)' }}>
-      <Sparkles size={14} color="#fff" />
+    <div style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--accent)' }}>
+      <Bot size={15} color="#fff" />
     </div>
   );
 
@@ -75,8 +75,8 @@ const AiAssistantView = () => {
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingRight: 4 }}>
         {messages.length === 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, padding: '40px 20px' }}>
-            <div style={{ width: 56, height: 56, borderRadius: 16, background: 'linear-gradient(135deg, #A78BFA22, #00bcff22)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Sparkles size={24} style={{ color: 'var(--accent)' }} />
+            <div style={{ width: 56, height: 56, borderRadius: 16, background: 'var(--accent-dim)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Bot size={26} style={{ color: 'var(--accent)' }} />
             </div>
             <div style={{ textAlign: 'center' }}>
               <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)', margin: '0 0 6px' }}>¿En qué te puedo ayudar?</p>

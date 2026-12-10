@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
-  BarChart2, FolderKanban, Sparkles, LayoutDashboard, Upload, Users, Loader2,
+  BarChart2, FolderKanban, Bot, LayoutDashboard, Upload, Users, Loader2,
   PanelLeftClose, PanelLeftOpen, History, LogOut, BellRing, CalendarDays, DatabaseBackup,
 } from 'lucide-react';
 import { api } from './lib/api';
@@ -11,6 +11,7 @@ import ProjectAlertsView from './views/ProjectAlertsView';
 import { FilterControl } from './components/common';
 import ProjectDetail from './components/ProjectDetail';
 import PersonDetail from './components/PersonDetail';
+import SovosLogo from './components/SovosLogo';
 import ProjectChangesView from './views/ProjectChangesView';
 import LoginView from './views/LoginView';
 import DashboardView from './views/DashboardView';
@@ -27,7 +28,7 @@ import AiAssistantView from './views/AiAssistantView';
 const MODES = [
   { key: 'utilization', icon: <BarChart2 size={15} />,    label: 'Utilization' },
   { key: 'projects',    icon: <FolderKanban size={15} />, label: 'Projects' },
-  { key: 'ai',          icon: <Sparkles size={15} />,     label: 'AI Assistant' },
+  { key: 'ai',          icon: <Bot size={15} />,          label: 'AI Assistant' },
 ];
 
 const UTILIZATION_TABS = [
@@ -240,7 +241,16 @@ const App = () => {
           transition: 'width 0.2s ease',
           boxShadow: !sidebarPinned && sidebarHover ? '8px 0 24px rgba(10,14,51,0.25)' : 'none',
         }}>
-        <div style={{ padding: '28px 12px 16px' }}>
+        {/* Marca: logo completo con el menú abierto, solo la "S" en la franja de íconos. */}
+        <div title="Sovos · PS Analytics" style={{ height: 40, margin: '24px 12px 0', padding: '0 13px', display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap' }}>
+          {sidebarOpen ? (
+            <>
+              <SovosLogo height={17} />
+              <span className="nav-label" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--sidebar-icon)', paddingLeft: 10, borderLeft: '1px solid rgba(255,255,255,0.18)' }}>PS Analytics</span>
+            </>
+          ) : <SovosLogo markOnly height={20} />}
+        </div>
+        <div style={{ padding: '16px 12px 16px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {MODES.map(m => (
               <button key={m.key} onClick={() => setMode(m.key)} title={m.label} style={{
@@ -360,8 +370,8 @@ const App = () => {
           )}
           {mode === 'ai' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg, #A78BFA, #00bcff)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Sparkles size={16} color="#fff" />
+              <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Bot size={17} color="#fff" />
               </div>
               <div>
                 <h2 style={headerTitle}>AI Assistant</h2>
