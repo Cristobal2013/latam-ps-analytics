@@ -80,6 +80,12 @@ test('the utilization workbook adds weekly hours from Master_Data', () => {
   assert.match(text, /1 daily rows fall outside 2026-10/);
   assert.doesNotMatch(text, /billable hours by day do not add up/);
   assert.doesNotMatch(text, /hours by day differ/); // Ana: 22 h en el mes y 6+8+4+4 por día
+
+  // Las fechas dicen que el archivo es de octubre; con otro Report Month se avisa.
+  assert.equal(parseUtilizationWorkbook(bytes, '2026-10', 1).detectedMonth, '2026-10');
+  const wrong = parseUtilizationWorkbook(bytes, '2026-11', 1);
+  assert.equal(wrong.detectedMonth, '2026-10');
+  assert.match(wrong.warnings.join('\n'), /dates in "Master_Data" are from 2026-10, but the Report Month is 2026-11/);
 });
 
 test('a workbook without Master_Data still loads, with a warning', () => {

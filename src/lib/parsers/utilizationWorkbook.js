@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { normalize, parseNumber, columnFinder } from './common.js';
-import { mondayOf, toIsoDate } from '../weekly.js';
+import { mondayOf, toIsoDate, dominantMonth } from '../weekly.js';
 
 export const MAX_ROWS = 2500;
 // La hoja Master_Data trae un registro por persona y día (unos 30 mil al mes).
@@ -35,12 +35,15 @@ const readDailyHours = (aoa, month, people) => {
   }
 
   const labels = new Map(); // categoría normalizada -> primera forma vista ("Time off" y "Time Off" son la misma)
+  const allDays = []; // fechas de todas las filas, para saber de qué mes es el archivo
   let rows = 0, outside = 0, unreadable = 0;
   for (const r of aoa.slice(1)) {
     if (!Array.isArray(r)) continue;
+    const anyDay = toIsoDate(r[col.date]);
+    if (anyDay) allDays.push(anyDay);
     const entry = people.get(String(r[col.email] ?? '').trim().toLowerCase()) || people.get(normalize(r[col.name]));
     if (!entry) continue;
-    const day = toIsoDate(r[col.date]);
+    const day = anyDay;
     if (!day) { unreadable++; continue; }
     if (!day.startsWith(month)) { outside++; continue; }
     rows++;
@@ -58,11 +61,12 @@ const readDailyHours = (aoa, month, people) => {
     w.t += hours;
     w.cat[cat] = (w.cat[cat] || 0) + hours;
   }
-  return { rows, outside, unreadable };
+  return { rows, outside, unreadable, detectedMonth: dominantMonth(allDays) };
 };
 
 // Lee el Excel de utilización de un mes.
-// Devuelve { entries: Map(docId -> registro), warnings: string[], daily: { rows, people, weeks } | null }.
+// Devuelve { entries: Map(docId -> registro), warnings: string[], daily: { rows, people, weeks } | null,
+// detectedMonth: 'YYYY-MM' | null }.
 export const parseUtilizationWorkbook = (bytes, month, now = Date.now()) => {
   const wbInfo = XLSX.read(bytes, { type: 'array', bookSheets: true });
   const sheets = wbInfo.SheetNames.filter(s => SHEETS.some(t => normalize(s).includes(t)));
@@ -153,7 +157,9 @@ export const parseUtilizationWorkbook = (bytes, month, now = Date.now()) => {
   }
 
   // Detalle diario para la vista semanal (opcional: sin Master_Data el mes se carga igual).
+  // De paso, las fechas de Master_Data dicen de qué mes es el archivo (`detectedMonth`).
   let daily = null;
+  let detectedMonth = null;
   if (!dailySheet) {
     warnings.push('No "Master_Data" sheet: the Weekly view will not have this month.');
   } else {
@@ -167,6 +173,10 @@ export const parseUtilizationWorkbook = (bytes, month, now = Date.now()) => {
     if (res.warning) {
       warnings.push(res.warning);
     } else {
+      detectedMonth = res.detectedMonth;
+      if (detectedMonth && detectedMonth !== month) {
+        warnings.push(`The dates in "Master_Data" are from ${detectedMonth}, but the Report Month is ${month}. Check the Report Month.`);
+      }
       const list = [...entries.values()];
       const weeks = new Set();
       let withDetail = 0, totalDiff = 0, billDiff = 0;
@@ -192,5 +202,5 @@ export const parseUtilizationWorkbook = (bytes, month, now = Date.now()) => {
       if (res.unreadable) warnings.push(`${res.unreadable} daily rows have an unreadable date and were left out.`);
     }
   }
-  return { entries, warnings, daily };
+  return { entries, warnings, daily, detectedMonth };
 };

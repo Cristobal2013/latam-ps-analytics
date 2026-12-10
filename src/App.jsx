@@ -10,6 +10,7 @@ import { previousMonth } from './lib/utilization';
 import ProjectAlertsView from './views/ProjectAlertsView';
 import { FilterControl } from './components/common';
 import ProjectDetail from './components/ProjectDetail';
+import PersonDetail from './components/PersonDetail';
 import ProjectChangesView from './views/ProjectChangesView';
 import LoginView from './views/LoginView';
 import DashboardView from './views/DashboardView';
@@ -102,6 +103,9 @@ const App = () => {
   const [projectHistory, setProjectHistory] = useState([]);
   const [openProject,   setOpenProject]   = useState(null);
   const closeProject = useCallback(() => setOpenProject(null), []);
+  // Ficha de persona: { employee, email }. Se abre desde By Employee y desde Weekly.
+  const [openPerson, setOpenPerson] = useState(null);
+  const closePerson = useCallback(() => setOpenPerson(null), []);
   const [sidebarPinned, setSidebarPinned] = useState(readPinned);
   const [sidebarHover,  setSidebarHover]  = useState(false);
   const sidebarOpen = sidebarPinned || sidebarHover;
@@ -386,8 +390,8 @@ const App = () => {
                 {activeTab === 'upload' && isAdmin && <UploadView existing={hoursData} setActiveTab={setActiveTab} onUploaded={loadHours} />}
                 {activeTab === 'regions'   && <RegionView data={filteredData} compare={compare} />}
                 {activeTab === 'managers'  && <GroupedView data={filteredData} groupKey="manager" compare={compare} />}
-                {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail compare={compare} />}
-                {activeTab === 'weekly'    && <WeeklyView refreshKey={hoursData} />}
+                {activeTab === 'employees' && <GroupedView data={filteredData} groupKey="employee" showDetail compare={compare} onOpenPerson={setOpenPerson} />}
+                {activeTab === 'weekly'    && <WeeklyView refreshKey={hoursData} onOpenPerson={setOpenPerson} />}
               </>
             )}
             {mode === 'projects' && projectsLoading && (
@@ -412,6 +416,10 @@ const App = () => {
         </div>
       </main>
 
+      {openPerson && (
+        <PersonDetail key={openPerson.email || openPerson.employee} person={openPerson} entries={hoursData} projects={projectsData}
+          onOpenProject={setOpenProject} onClose={closePerson} />
+      )}
       {openProject && <ProjectDetail key={openProject.id} project={openProject} today={todayStr()} onClose={closeProject} />}
     </div>
   );

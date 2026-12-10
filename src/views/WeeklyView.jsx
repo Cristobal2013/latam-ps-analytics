@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Info, Loader2 } from 'lucide-react';
+import { ChevronRight, Info, Loader2, AlertTriangle } from 'lucide-react';
 import { api } from '../lib/api';
 import { FilterControl, MultiSelect, ExportButton } from '../components/common';
 import { COLOR_OK, COLOR_WARN, COLOR_BAD, COLOR_NONE, ATTAINMENT_OK, ATTAINMENT_WARN, attainmentColor } from '../lib/utilization';
 import {
   quarterWeeks, weekLabel, buildWeeklyRows, weekColor, monthsWithoutDetail, quartersWithDetail, timeOffHours,
+  HOURS_PER_DAY, COMPLETE_SHARE, isIncomplete, missingHours, incompleteWeeks,
 } from '../lib/weekly';
 
 const MONTH_NAME = (m) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -14,7 +15,7 @@ const fmtPct = (p) => (p == null ? '—' : `${Math.round(p)}%`);
 // Total Q va siempre en horas: en % repetiría Attain. (facturables) y las horas son el dato que falta.
 // Desde 100 h se redondea a horas enteras para que el total del equipo quepa en la columna.
 const fmtTotal = (h, asPct) => `${h >= 100 ? Math.round(h).toLocaleString('en-US') : fmt(h)}${asPct ? ' h' : ''}`;
-const HOURS_PER_DAY = 8;
+const INCOMPLETE = '#DC2626';
 // Base del porcentaje: los facturables contra la meta semanal; todo lo registrado contra la
 // jornada completa de la semana (días hábiles × 8 h).
 const base = (cell, metric) => (!cell ? 0 : metric === 'b' ? cell.target : cell.days * HOURS_PER_DAY);
@@ -83,8 +84,9 @@ const useEntriesWithWeeks = (refreshKey) => {
   return { data: state.data, loading: state.key !== refreshKey && !state.data.length, error: state.error };
 };
 
-const WeeklyView = ({ refreshKey }) => {
+const WeeklyView = ({ refreshKey, onOpenPerson }) => {
   const { data, loading, error } = useEntriesWithWeeks(refreshKey);
+  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
   const quarters = useMemo(() => quartersWithDetail(data), [data]);
   const [quarterKey, setQuarterKey] = useState(null);
   const [region, setRegion] = useState('All');
@@ -106,9 +108,14 @@ const WeeklyView = ({ refreshKey }) => {
   const managerOptions = [...new Set(byRegion.map(r => r.manager))].sort();
   const byManager = byRegion.filter(r => !managers.length || managers.includes(r.manager));
   const peopleOptions = [...new Set(byManager.map(r => r.employee))].sort();
-  const rows = byManager
+  const selected = byManager
     .filter(r => !people.length || people.includes(r.employee))
+    .map(r => ({ ...r, incomplete: incompleteWeeks(r, weeks) }))
     .sort((a, b) => a.manager.localeCompare(b.manager) || a.employee.localeCompare(b.employee));
+  const withIncomplete = selected.filter(r => r.incomplete.list.length);
+  const rows = onlyIncomplete
+    ? [...withIncomplete].sort((a, b) => b.incomplete.missing - a.incomplete.missing)
+    : selected;
 
   if (loading) return <Loader2 className="animate-spin" size={20} style={{ color: 'var(--accent)', margin: '60px auto', display: 'block' }} />;
   if (error && !data.length) {
@@ -158,6 +165,8 @@ const WeeklyView = ({ refreshKey }) => {
     ['Available hours Q', r => Math.round(r.avail * 100) / 100],
     ['Utilization Q %', r => { const p = pct(r.b, r.avail); return p == null ? '' : Math.round(p * 10) / 10; }],
     ['Attainment Q %', r => { const p = pct(r.b, r.target); return p == null ? '' : Math.round(p * 10) / 10; }],
+    ['Incomplete weeks', r => r.incomplete.list.length],
+    ['Missing hours', r => Math.round(r.incomplete.missing * 10) / 10],
   ];
 
   return (
@@ -188,6 +197,21 @@ const WeeklyView = ({ refreshKey }) => {
           </span>
         )}
       </div>
+
+      {withIncomplete.length > 0 && (
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '10px 12px', fontSize: 11, color: '#991B1B', fontWeight: 600 }}>
+          <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+          <span style={{ flex: 1, minWidth: 220 }}>
+            {withIncomplete.length} {withIncomplete.length === 1 ? 'person has' : 'people have'} weeks with less than {Math.round(COMPLETE_SHARE * 100)}% of the work week logged
+            ({fmtTotal(withIncomplete.reduce((s, r) => s + r.incomplete.missing, 0), true)} missing in total). Those weeks have a red border.
+            Time off and holidays count as logged when they are entered as Time Off.
+          </span>
+          <button onClick={() => setOnlyIncomplete(v => !v)} style={{
+            fontFamily: 'Outfit, sans-serif', fontSize: 11, fontWeight: 700, borderRadius: 8, padding: '6px 12px', cursor: 'pointer',
+            border: `1px solid ${INCOMPLETE}`, background: onlyIncomplete ? INCOMPLETE : '#fff', color: onlyIncomplete ? '#fff' : INCOMPLETE,
+          }}>{onlyIncomplete ? 'Show everyone' : 'Show only them'}</button>
+        </div>
+      )}
 
       {(noDetail.length > 0 || notLoaded.length > 0) && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 10, padding: '10px 12px', fontSize: 11, color: '#1E40AF', fontWeight: 600 }}>
@@ -228,7 +252,12 @@ const WeeklyView = ({ refreshKey }) => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <ChevronRight size={12} style={{ color: 'var(--text-3)', transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }} />
                         <div style={{ minWidth: 0 }}>
-                          <div title={r.employee} style={{ fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: NAME_W - 30 }}>{r.employee}</div>
+                          {/* El nombre abre la ficha de la persona; el resto de la fila despliega sus categorías. */}
+                          <button className="person-link" title={`Open ${r.employee}'s profile`}
+                            onClick={e => { e.stopPropagation(); onOpenPerson?.({ employee: r.employee, email: r.key.includes('@') ? r.key : '' }); }}
+                            style={{ display: 'block', border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'Outfit, sans-serif', fontSize: 12, textAlign: 'left', fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: NAME_W - 30 }}>
+                            {r.employee}
+                          </button>
                           <div style={{ fontSize: 10, color: 'var(--text-3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: NAME_W - 30 }}>
                             {r.manager}{r.isNonBillableTeam ? ' · Non-bill team' : ''}
                           </div>
@@ -239,11 +268,15 @@ const WeeklyView = ({ refreshKey }) => {
                       const cell = r.cells[w];
                       const color = weekColor(cell, r.isNonBillableTeam);
                       const off = timeOffHours(cell);
+                      const bad = isIncomplete(cell);
                       const title = cell
-                        ? `Billable ${fmt(cell.b)} h · logged ${fmt(cell.t)} h · weekly target ${fmt(cell.target)} h (${cell.days} working days)${off ? ` · time off/leave ${fmt(off)} h` : ''}`
+                        ? `Billable ${fmt(cell.b)} h · logged ${fmt(cell.t)} h · weekly target ${fmt(cell.target)} h (${cell.days} working days)${off ? ` · time off/leave ${fmt(off)} h` : ''}${bad ? ` · INCOMPLETE: ${fmt(missingHours(cell))} h not logged` : ''}`
                         : 'Month not loaded';
                       return (
-                        <td key={w} className="font-data" title={title} style={{ ...td, background: cell ? tint(color) : 'transparent', color: cell ? 'var(--text-1)' : '#D1D5DB', fontWeight: 600 }}>
+                        <td key={w} className="font-data" title={title} style={{
+                          ...td, background: cell ? tint(color) : 'transparent', color: cell ? 'var(--text-1)' : '#D1D5DB', fontWeight: 600,
+                          boxShadow: bad ? `inset 0 0 0 2px ${INCOMPLETE}` : undefined,
+                        }}>
                           {cell ? show([cell]) : '—'}
                         </td>
                       );
@@ -293,7 +326,7 @@ const WeeklyView = ({ refreshKey }) => {
       <p style={{ fontSize: 10, color: 'var(--text-3)', margin: 0 }}>
         Weekly target = the person&apos;s monthly billable target spread over the month&apos;s working days (Mon–Fri), so the weeks add up to the official monthly target.
         Like the monthly report, it does not discount each person&apos;s time off. In %, billable hours are shown against the weekly target and all logged hours
-        (and each category when you click a person) against a full week of {HOURS_PER_DAY} h per working day.
+        (and each category when you click a row) against a full week of {HOURS_PER_DAY} h per working day. Click a name to open the person&apos;s profile.
       </p>
     </div>
   );

@@ -114,6 +114,30 @@ export const timeOffHours = (cell) => Object.entries(cell?.cat || {})
   .filter(([c]) => ['timeoff', 'leave'].includes(c.toLowerCase().replace(/[^a-z]/g, '')))
   .reduce((s, [, h]) => s + h, 0);
 
+// Timecards incompletas: semanas en que la persona registró menos del 90% de su jornada
+// (días hábiles × 8 h). Las vacaciones y los feriados se registran como Time Off, así que
+// cuentan como cargados; lo que falta son horas que nadie registró.
+export const HOURS_PER_DAY = 8;
+export const COMPLETE_SHARE = 0.9;
+export const expectedHours = (cell) => (cell?.days || 0) * HOURS_PER_DAY;
+export const isIncomplete = (cell) => !!cell && cell.days > 0 && cell.t < expectedHours(cell) * COMPLETE_SHARE;
+export const missingHours = (cell) => (isIncomplete(cell) ? expectedHours(cell) - cell.t : 0);
+
+// Semanas incompletas de una fila de buildWeeklyRows y el total de horas que faltan.
+export const incompleteWeeks = (row, weeks) => {
+  const list = weeks.filter(w => isIncomplete(row.cells[w])).map(w => ({ week: w, missing: missingHours(row.cells[w]) }));
+  return { list, missing: list.reduce((s, x) => s + x.missing, 0) };
+};
+
+// Mes al que pertenecen la mayoría de las fechas (YYYY-MM), o null si no hay ninguna.
+export const dominantMonth = (isoDates) => {
+  const counts = new Map();
+  for (const d of isoDates) if (d) counts.set(d.slice(0, 7), (counts.get(d.slice(0, 7)) || 0) + 1);
+  let best = null;
+  for (const [m, n] of counts) if (!best || n > best[1]) best = [m, n];
+  return best ? best[0] : null;
+};
+
 // Color de una celda: facturables contra la meta de esa semana (mismos umbrales que el resto de la app).
 export const weekColor = (cell, isNonBillableTeam) => {
   if (!cell || isNonBillableTeam || !(cell.target > 0)) return COLOR_NONE;

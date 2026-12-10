@@ -51,6 +51,9 @@
   box-shadow: 0 0 10px var(--accent-glow);
 }
 
+/* ── Nombre de persona que abre su ficha ───────── */
+.person-link:hover { text-decoration: underline; color: var(--accent) !important; }
+
 /* ── Ítem del menú lateral ─────────────────────── */
 .nav-item {
   position: relative;

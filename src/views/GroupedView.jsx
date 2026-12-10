@@ -6,7 +6,7 @@ import { NB_CATEGORIES, summarizeBy, summariesByName, change, sumOf, utilColor, 
 
 const SORTS = [['size', 'Largest first'], ['drop', 'Biggest drop'], ['rise', 'Biggest rise']];
 
-const GroupedView = ({ data, groupKey, showDetail = false, compare }) => {
+const GroupedView = ({ data, groupKey, showDetail = false, compare, onOpenPerson }) => {
   const [sortBy, setSortBy] = useState('size');
   const sortKey = compare ? sortBy : 'size';
   const sorted = useMemo(() => {
@@ -68,7 +68,11 @@ const GroupedView = ({ data, groupKey, showDetail = false, compare }) => {
         const nbTop      = item.nbTop;
 
         return (
-          <div key={i} className="stat-card" style={{
+          <div key={i} className="stat-card"
+            onClick={onOpenPerson ? () => onOpenPerson({ employee: item.name, email: item.items[0]?.email || '' }) : undefined}
+            title={onOpenPerson ? `Open ${item.name}'s profile` : undefined}
+            style={{
+            cursor: onOpenPerson ? 'pointer' : undefined,
             background: 'var(--bg-card)', borderRadius: 16, border: '1px solid var(--border)',
             borderTop: `3px solid ${barColor}`, padding: '18px',
             display: 'flex', flexDirection: 'column', gap: 14,
