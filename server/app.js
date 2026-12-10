@@ -2,7 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
-import { buildDataContext, askGemini } from './assistant.js';
+import { buildDataContext } from './assistant.js';
 import { snapshotProjects, listSnapshots, getSnapshot, projectHistory } from './history.js';
 import { buildBackup, backupError, restoreBackup, getBackupStatus, recordBackup } from './backup.js';
 
@@ -32,7 +32,7 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 // Roles: "viewer" (APP_PASSWORD) solo lee; "admin" (ADMIN_PASSWORD) además puede cargar datos.
 const ROLES = ['viewer', 'admin'];
 
-export const createApp = ({ store, password, adminPassword, sessionSecret, geminiKey, staticDir, secureCookie = false, fetchImpl, now = Date.now }) => {
+export const createApp = ({ store, password, adminPassword, sessionSecret, assistant, staticDir, secureCookie = false, now = Date.now }) => {
   if (!password) throw new Error('APP_PASSWORD is required');
   if (!sessionSecret || sessionSecret.length < 16) throw new Error('SESSION_SECRET is required (at least 16 characters)');
   if (adminPassword && adminPassword === password) throw new Error('ADMIN_PASSWORD must be different from APP_PASSWORD');
@@ -186,7 +186,7 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
   });
 
   app.post('/api/assistant', async (req, res) => {
-    if (!geminiKey) return res.status(503).json({ error: 'GEMINI_API_KEY is not configured on the server' });
+    if (!assistant) return res.status(503).json({ error: 'ANTHROPIC_API_KEY is not configured on the server' });
     const { messages, context = 'all' } = req.body || {};
     if (!Array.isArray(messages) || !messages.length || messages.some(m => typeof m?.content !== 'string')) {
       return res.status(400).json({ error: 'messages is required' });
@@ -195,7 +195,7 @@ export const createApp = ({ store, password, adminPassword, sessionSecret, gemin
     try {
       const [hours, projects] = await Promise.all([store.getDocs('ps_entries_v2'), store.getDocs('ps_projects_v1')]);
       const dataContext = buildDataContext(context, hours, projects);
-      const answer = await askGemini({ apiKey: geminiKey, messages, dataContext, fetchImpl });
+      const answer = await assistant.ask({ messages, dataContext });
       res.json({ answer });
     } catch (err) {
       res.status(502).json({ error: err.message });

@@ -3,7 +3,7 @@
 Dashboard de utilización y proyectos de Professional Services LATAM.
 
 - **Frontend:** React + Vite + Tailwind + Recharts (`src/`).
-- **Backend:** Express (`server/`). Sirve el frontend compilado, guarda los datos en PostgreSQL, valida la contraseña y llama a Gemini para el AI Assistant (la clave nunca llega al navegador).
+- **Backend:** Express (`server/`). Sirve el frontend compilado, guarda los datos en PostgreSQL, valida la contraseña y llama a Claude (modelo Claude Haiku 5.5) para el AI Assistant (la clave nunca llega al navegador).
 - **Datos:** tabla `docs` (colección, id, JSON). Colecciones: `ps_entries_v2` (horas por empleado y mes) y `ps_projects_v1` (proyectos de Salesforce). Antes de cada carga de proyectos, el servidor guarda el backlog anterior en `ps_projects_history` (máximo 52 fotos); la pestaña **Projects → Changes** compara contra ellas.
 
 ## Variables de entorno (Secrets en Replit)
@@ -14,13 +14,13 @@ Dashboard de utilización y proyectos de Professional Services LATAM.
 | `APP_PASSWORD` | Contraseña de **solo lectura**: ve todo, pero no puede cargar reportes. |
 | `ADMIN_PASSWORD` | Contraseña de **administrador**: además puede cargar reportes (Upload Report y Upload Projects) y descargar o restaurar respaldos. Debe ser distinta de `APP_PASSWORD`. Si falta, nadie puede cargar. |
 | `SESSION_SECRET` | Obligatorio, 16 caracteres o más al azar. Firma las sesiones (duran 7 días). |
-| `GEMINI_API_KEY` | Clave de Google AI Studio para el AI Assistant. Sin ella, el resto funciona igual. |
+| `ANTHROPIC_API_KEY` | Clave de la API de Claude (console.anthropic.com) para el AI Assistant. Sin ella, el resto funciona igual. El log del servidor muestra los tokens de cada consulta. |
 
 ## Publicar en Replit
 
 1. En Replit: **Create Repl → Import from GitHub** con este repositorio.
 2. En el panel **Database**, crear una base **PostgreSQL** (genera `DATABASE_URL`).
-3. En **Secrets**, agregar `APP_PASSWORD`, `ADMIN_PASSWORD`, `SESSION_SECRET` y `GEMINI_API_KEY`.
+3. En **Secrets**, agregar `APP_PASSWORD`, `ADMIN_PASSWORD`, `SESSION_SECRET` y `ANTHROPIC_API_KEY`.
 4. En la **Shell**: `npm install` y luego cargar los datos. El proyecto de Firebase original se eliminó el 2026-11-27, así que se cargan desde el respaldo (carpeta con `ps_entries_v2.json` y `ps_projects_v1.json`, guardada fuera del repositorio porque tiene datos de empleados): `npm run import:data -- <carpeta>`. Se puede repetir sin duplicar. También se pueden volver a subir los Excel desde la app.
 5. **Run** para probar y luego **Publish** (Autoscale). El build y el arranque ya están en `.replit`.
 

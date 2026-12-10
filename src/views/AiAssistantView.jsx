@@ -3,8 +3,8 @@ import { Sparkles, RefreshCw, User, Send } from 'lucide-react';
 import { api } from '../lib/api';
 
 const SUGGESTIONS = [
-  { context: 'utilization', q: '¿Qué managers tienen utilización bajo 70%?' },
-  { context: 'utilization', q: 'Which employees have the highest billable hours?' },
+  { context: 'utilization', q: '¿Quiénes están bajo 85% de attainment el último mes?' },
+  { context: 'utilization', q: '¿Quién tiene timecards incompletas este trimestre?' },
   { context: 'utilization', q: '¿Cuál es la utilización por región?' },
   { context: 'utilization', q: 'Show me utilization trend by month' },
   { context: 'projects',    q: '¿Qué proyectos están en rojo y activos?' },
