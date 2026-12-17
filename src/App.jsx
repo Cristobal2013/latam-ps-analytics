@@ -3,7 +3,7 @@ import {
   BarChart2, FolderKanban, Bot, LayoutDashboard, Upload, Users, Loader2,
   PanelLeftClose, PanelLeftOpen, History, LogOut, BellRing, CalendarDays, DatabaseBackup,
 } from 'lucide-react';
-import { api } from './lib/api';
+import { api, CONNECTION_LOST_EVENT } from './lib/api';
 import { backupIsStale } from './lib/backup';
 import { todayStr, fmtDate } from './lib/format';
 import { previousMonth } from './lib/utilization';
@@ -53,6 +53,8 @@ const headerSub   = { fontSize: 11, color: 'var(--text-3)', fontWeight: 500, mar
 
 const SIDEBAR_OPEN = 220;
 const SIDEBAR_RAIL = 64;
+// Tiempo fuera de la pestaña tras el cual se revisa la conexión al volver.
+const IDLE_CHECK_MS = 15 * 60 * 1000;
 
 const readPinned = () => {
   try { return localStorage.getItem('sidebarPinned') !== 'false'; } catch { return true; }
@@ -124,6 +126,29 @@ const App = () => {
   useEffect(() => {
     api.session().then(s => { setRole(s.role || null); setAuthenticated(s.authenticated); }).catch(() => setAuthenticated(false));
   }, []);
+
+  // Conexión perdida: se muestra un aviso con un botón para recargar la página.
+  const [connectionLost, setConnectionLost] = useState(false);
+  useEffect(() => {
+    const onLost = () => setConnectionLost(true);
+    window.addEventListener(CONNECTION_LOST_EVENT, onLost);
+    return () => window.removeEventListener(CONNECTION_LOST_EVENT, onLost);
+  }, []);
+
+  // Al volver a la pestaña después de un rato, se revisa la conexión antes de que falle una consulta.
+  useEffect(() => {
+    if (!authenticated) return;
+    let hiddenAt = null;
+    const onVisibility = () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > IDLE_CHECK_MS) {
+        api.session().then(s => { if (!s.authenticated) setAuthenticated(false); }).catch(() => {});
+      }
+      hiddenAt = null;
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [authenticated]);
 
   const logout = async () => {
     await api.logout().catch(() => {});
@@ -384,6 +409,17 @@ const App = () => {
         <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px' }}>
           <div style={{ maxWidth: sidebarPinned ? 1280 : 1600, margin: '0 auto' }}>
             <Suspense fallback={<Loader2 className="animate-spin" size={20} style={{ color: 'var(--accent)', margin: '60px auto', display: 'block' }} />}>
+            {connectionLost && (
+              <div role="alert" style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16,
+                color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '10px 14px', fontSize: 12, fontWeight: 700,
+              }}>
+                <span>Connection to the server was lost (the session may have been idle for a while). Reload to reconnect.</span>
+                <button onClick={() => window.location.reload()} style={{
+                  background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                }}>Reload</button>
+              </div>
+            )}
             {loadError && (
               <p style={{ color: '#991B1B', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '12px 14px', fontSize: 12, fontWeight: 700 }}>
                 Error loading data: {loadError}

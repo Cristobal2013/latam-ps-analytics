@@ -1,4 +1,15 @@
-const RETRY_DELAYS_MS = [1000, 3000];
+// Tras un rato sin uso, Replit apaga el servidor y despertarlo puede tardar unos segundos.
+const RETRY_DELAYS_MS = [1000, 3000, 6000];
+
+// Avisa a la app que se perdió la conexión: solo recargar la página la recupera (por ejemplo,
+// cuando venció la sesión de la protección de Replit y las llamadas reciben su página de acceso).
+export const CONNECTION_LOST_EVENT = 'ps:connection-lost';
+const connectionLost = () => {
+  window.dispatchEvent(new Event(CONNECTION_LOST_EVENT));
+  const err = new Error('Could not reach the server. Check your connection and try again.');
+  err.network = true;
+  return err;
+};
 
 const request = async (path, { method = 'GET', body } = {}, attempt = 0) => {
   let res;
@@ -16,8 +27,10 @@ const request = async (path, { method = 'GET', body } = {}, attempt = 0) => {
       await new Promise(r => setTimeout(r, RETRY_DELAYS_MS[attempt]));
       return request(path, { method, body }, attempt + 1);
     }
-    throw new Error('Could not reach the server. Check your connection and try again.');
+    throw connectionLost();
   }
+  // Una respuesta que no es JSON viene de fuera de la app (la página de acceso de Replit).
+  if (!(res.headers.get('content-type') || '').includes('application/json')) throw connectionLost();
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
